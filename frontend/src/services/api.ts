@@ -207,4 +207,67 @@ export const api = {
     request<Record<string, any>>(`/sources/datasets/${datasetId}/validate`, { method: 'POST' }),
   getDatasetFileInfo: (datasetId: string) =>
     request<Record<string, any>>(`/sources/datasets/${datasetId}/file`),
+
+  tradeDecision: (payload: {
+    bom_id?: string
+    bom?: Partial<BOM>
+    importing_country: string
+    import_jurisdiction?: string
+    exporting_country: string
+    hs_code: string
+    product_name?: string
+    assessment_date?: string
+    freight_cost?: number
+    insurance_cost?: number
+  }) =>
+    request<import('../types').StructuredTradeAssessment>('/compliance/trade-decision', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  downloadAssessmentPdfUrl: (analysisId: string) => `${API_BASE}/compliance/${analysisId}/pdf`,
+  listRestrictions: (country?: string, hsCode?: string) => {
+    const qs = new URLSearchParams()
+    if (country) qs.set('country', country)
+    if (hsCode) qs.set('hs_code', hsCode)
+    return request<Array<Record<string, any>>>(`/compliance/restrictions?${qs.toString()}`)
+  },
+}
+
+const AI_BASE = import.meta.env.VITE_AI_BASE_URL || '/ai/v1'
+
+async function aiRequest<T>(path: string, options?: RequestInit): Promise<T> {
+  const res = await fetch(`${AI_BASE}${path}`, {
+    ...options,
+    headers: {
+      ...(options?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(options?.headers || {}),
+    },
+  })
+  if (!res.ok) {
+    throw new Error(`AI HTTP ${res.status}: ${await res.text()}`)
+  }
+  return res.json()
+}
+
+export const aiApi = {
+  health: () => aiRequest<Record<string, any>>('/health'),
+  chat: (payload: {
+    session_id?: string
+    message: string
+    context?: Record<string, any>
+    use_kg?: boolean
+  }) =>
+    aiRequest<import('../types').AIChatResponse>('/chat', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getConversation: (sessionId: string) => aiRequest<Record<string, any>>(`/conversations/${sessionId}`),
+  ragSync: (force = false) => aiRequest<Record<string, any>>(`/rag/sync?force=${force}`, { method: 'POST' }),
+  uploadLegalDocument: (formData: FormData) =>
+    aiRequest<Record<string, any>>('/rag/ingest', {
+      method: 'POST',
+      body: formData,
+    }),
+  getBenchmarks: () => aiRequest<Record<string, any>>('/benchmarks'),
 }

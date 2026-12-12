@@ -658,3 +658,114 @@ class DatasetRegistry(Base):
     refresh_frequency_hours = Column(Integer, nullable=False, default=24)
     next_refresh_at = Column(DateTime(timezone=True), nullable=True)
     validation_report_json = Column(JSON, nullable=False, default=dict)
+
+
+class CustomsTerritory(Base):
+    """28. Customs territories (distinguishing GB Great Britain vs XI Northern Ireland, IN, CN, US)."""
+
+    __tablename__ = "customs_territories"
+
+    territory_code = Column(String(16), primary_key=True)
+    country_iso2 = Column(String(8), ForeignKey("countries.iso2"), nullable=False, index=True)
+    name = Column(String(128), nullable=False)
+    regulatory_regime = Column(String(128), nullable=False)
+    notes = Column(Text, nullable=True)
+
+
+class TradeCorridor(Base):
+    """29. Directional trade corridors among IN, CN, GB, US."""
+
+    __tablename__ = "trade_corridors"
+
+    corridor_id = Column(String(32), primary_key=True)  # e.g. IN->GB
+    exporting_country = Column(String(8), nullable=False, index=True)
+    importing_country = Column(String(8), nullable=False, index=True)
+    has_active_fta = Column(Boolean, nullable=False, default=False)
+    primary_agreement_id = Column(String(64), nullable=True)
+    default_currency = Column(String(8), nullable=False, default="USD")
+    notes = Column(Text, nullable=True)
+
+
+class RegulatoryAuthority(Base):
+    """30. Official customs, sanctions, and product-regulatory authorities."""
+
+    __tablename__ = "regulatory_authorities"
+
+    authority_id = Column(String(64), primary_key=True)
+    country = Column(String(8), nullable=False, index=True)
+    jurisdiction = Column(String(16), nullable=True)
+    name = Column(String(256), nullable=False)
+    short_name = Column(String(64), nullable=False)
+    portal_url = Column(Text, nullable=False)
+    scope = Column(String(128), nullable=False)
+
+
+class SanctionEntry(Base):
+    """31. Parsed sanctions list entries (US OFAC SDN, UK FCDO Sanctions, UN, US CSL)."""
+
+    __tablename__ = "sanction_entries"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    entry_id = Column(String(128), unique=True, nullable=False, index=True)
+    list_name = Column(String(64), nullable=False, index=True)  # US_OFAC_SDN | UK_FCDO_SANCTIONS | UN_CONSOLIDATED | US_CSL
+    country_jurisdiction = Column(String(16), nullable=False, index=True)
+    entity_name = Column(String(512), nullable=False, index=True)
+    entity_type = Column(String(64), nullable=True)
+    program_or_regime = Column(String(256), nullable=True, index=True)
+    target_countries = Column(JSON, nullable=False, default=list)
+    sanctions_imposed = Column(Text, nullable=True)
+    remarks = Column(Text, nullable=True)
+    source_url = Column(Text, nullable=False)
+    local_path = Column(Text, nullable=True)
+    sha256_hash = Column(String(64), nullable=True)
+    effective_date = Column(String(32), nullable=True)
+    verification_status = Column(String(48), nullable=False, default="OFFICIAL_DOCUMENT")
+    retrieved_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class TradeRestriction(Base):
+    """32. Structured product/country prohibitions, licensing requirements, dual-use controls, and mandatory certifications."""
+
+    __tablename__ = "trade_restrictions"
+
+    restriction_id = Column(String(96), primary_key=True)
+    country = Column(String(8), nullable=False, index=True)
+    jurisdiction = Column(String(16), nullable=True, index=True)
+    authority = Column(String(256), nullable=False)
+    restriction_type = Column(String(48), nullable=False, index=True)
+    # PROHIBITION | LICENCE_REQUIRED | CERTIFICATION_REQUIRED | DUAL_USE | ADDITIONAL_DUTY | SANCTION_MEASURE
+    hs_prefixes = Column(JSON, nullable=False, default=list)
+    partner_countries = Column(JSON, nullable=False, default=list)  # [] = all partners
+    title = Column(String(512), nullable=False)
+    description = Column(Text, nullable=False)
+    required_licences = Column(JSON, nullable=False, default=list)
+    required_documents = Column(JSON, nullable=False, default=list)
+    legal_exceptions = Column(Text, nullable=True)
+    legal_status = Column(String(32), nullable=False, default="IN_FORCE")  # IN_FORCE | SUPERSEDED | COVERAGE_GAP
+    effective_from = Column(String(32), nullable=True)
+    effective_to = Column(String(32), nullable=True)
+    source_url = Column(Text, nullable=False)
+    source_document = Column(String(512), nullable=True)
+    sha256_hash = Column(String(64), nullable=True)
+    verification_status = Column(String(48), nullable=False, default="OFFICIAL_DOCUMENT")
+    retrieved_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class TradeDecisionRecord(Base):
+    """33. Persisted full structured trade feasibility, FTA, duty, and sourcing decisions."""
+
+    __tablename__ = "trade_decision_records"
+
+    decision_id = Column(String(64), primary_key=True, default=new_uuid)
+    analysis_id = Column(String(64), ForeignKey("compliance_analyses.analysis_id"), nullable=True, index=True)
+    product_name = Column(String(256), nullable=False)
+    hs_code = Column(String(16), nullable=False, index=True)
+    export_country = Column(String(8), nullable=False, index=True)
+    import_country = Column(String(8), nullable=False, index=True)
+    import_jurisdiction = Column(String(16), nullable=True)
+    assessment_date = Column(String(32), nullable=True)
+    trade_permissibility_status = Column(String(48), nullable=False, index=True)
+    fta_qualification_status = Column(String(48), nullable=False, index=True)
+    final_trade_decision = Column(String(64), nullable=False, index=True)
+    payload_json = Column(JSON, nullable=False, default=dict)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now, index=True)

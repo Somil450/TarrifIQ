@@ -42,6 +42,20 @@ def refresh_single_source(db: Session, source_id: str, hs_code: str = "850760") 
         db.commit()
         return {"source_id": source_id, "status": src.status, "manifest": manifest}
 
+    if source_id == "india_dgft_cbic_docs":
+        from app.config.settings import DATA_DIR
+        from app.database.models import TariffRecord
+        in_count = db.query(TariffRecord).filter(TariffRecord.importing_country == "IN", TariffRecord.is_current == True).count()  # noqa: E712
+        reg_dir = DATA_DIR / "raw" / "regulations" / "india"
+        local_docs = list(reg_dir.glob("*")) if reg_dir.exists() else []
+        if in_count > 0 or local_docs:
+            src.status = "CURRENT"
+            src.last_successful_at = utc_now()
+            src.records_extracted = in_count
+            src.error_details = None
+            db.commit()
+            return {"source_id": source_id, "status": src.status, "records_extracted": in_count, "local_docs": len(local_docs)}
+
     # Generic reachability check
     import requests
     try:

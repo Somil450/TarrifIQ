@@ -5,16 +5,25 @@ from sqlalchemy.orm import Session
 
 from app.database.models import (
     Agreement,
+    AssessmentEvidence,
     BOM,
     ComplianceAnalysis,
     CustomsNotification,
+    CustomsTerritory,
     LegalDocument,
+    OriginCertificate,
     OriginRule,
     Product,
+    RegulatoryAuthority,
+    SanctionEntry,
     TariffRecord,
+    TradeCorridor,
+    TradeDecisionRecord,
+    TradeRestriction,
 )
 from app.knowledge_graph.neo4j_client import KnowledgeGraphClient, graph_client
 from app.normalization.country_mapper import CORE_COUNTRIES, EXTRA_COUNTRIES, get_all_directional_routes
+from app.ontology.tradelens_ontology import export_ontology_artifacts
 
 
 def rebuild_knowledge_graph(db: Session, client: KnowledgeGraphClient = graph_client) -> Dict[str, int]:
@@ -196,7 +205,13 @@ def rebuild_knowledge_graph(db: Session, client: KnowledgeGraphClient = graph_cl
                 client.upsert_node(proc_id, "ManufacturingProcess", {"name": comp.manufacturing_process})
                 client.upsert_edge(comp_id, proc_id, "UNDERGOES")
 
-    # 5. ComplianceAssessments
+        # Support nested BOM parent_component_id hierarchy
+        comp_by_cid = {comp.component_id: f"component:{bom.bom_id}:{comp.id}" for comp in bom.components}
+        for comp in bom.components:
+            if comp.parent_component_id and comp.parent_component_id in comp_by_cid:
+                client.upsert_edge(comp_by_cid[comp.parent_component_id], f"component:{bom.bom_id}:{comp.id}", "CONTAINS")
+
+    # 5. ComplianceAssessments & OriginEvidence
     for a in db.query(ComplianceAnalysis).all():
         ca_id = f"assessment:{a.analysis_id}"
         client.upsert_node(
@@ -211,6 +226,182 @@ def rebuild_knowledge_graph(db: Session, client: KnowledgeGraphClient = graph_cl
         if a.rule_applied_id:
             client.upsert_edge(ca_id, f"rule:{a.rule_applied_id}", "APPLIES_RULE")
 
+    for ev in db.query(AssessmentEvidence).limit(200).all():
+        ev_id = f"evidence:{ev.id}"
+        client.upsert_node(
+            ev_id,
+            "OriginEvidence",
+            {
+                "evidence_type": ev.evidence_type,
+                "summary": ev.summary[:200],
+                "source_table": ev.source_table,
+                "citation_url": ev.citation_url,
+            },
+        )
+        client.upsert_edge(f"assessment:{ev.analysis_id}", ev_id, "HAS_EVIDENCE")
+        client.upsert_edge(ev_id, f"assessment:{ev.analysis_id}", "SUPPORTS")
+
+    # 6. Extended Ontology: CustomsTerritories, TradeCorridors, RegulatoryAuthorities
+    for auth in db.query(RegulatoryAuthority).all():
+        client.upsert_node(
+            f"auth:{auth.authority_id}",
+            "RegulatoryAuthority",
+            {
+                "authority_id": auth.authority_id,
+                "short_name": auth.short_name,
+                "name": auth.name,
+                "country": auth.country,
+                "portal_url": auth.portal_url,
+            },
+        )
+
+    for terr in db.query(CustomsTerritory).all():
+        tid = f"territory:{terr.territory_code}"
+        client.upsert_node(
+            tid,
+            "CustomsTerritory",
+            {
+                "territory_code": terr.territory_code,
+                "name": terr.name,
+                "country_iso2": terr.country_iso2,
+                "regulatory_regime": terr.regulatory_regime,
+            },
+        )
+        auth_id = {"GB": "auth:UK_HMRC", "XI": "auth:UK_HMRC", "IN": "auth:IN_CBIC", "CN": "auth:CN_GACC", "US": "auth:US_USITC"}.get(terr.territory_code)
+        if auth_id:
+            client.upsert_edge(tid, auth_id, "GOVERNED_BY")
+
+    for corr in db.query(TradeCorridor).all():
+        cid = f"corridor:{corr.corridor_id}"
+        client.upsert_node(
+            cid,
+            "TradeCorridor",
+            {
+                "corridor_id": corr.corridor_id,
+                "exporting_country": corr.exporting_country,
+                "importing_country": corr.importing_country,
+                "has_active_fta": corr.has_active_fta,
+                "primary_agreement_id": corr.primary_agreement_id,
+            },
+        )
+        if corr.primary_agreement_id:
+            client.upsert_edge(cid, f"fta:{corr.primary_agreement_id}", "GOVERNED_BY")
+
+    # 7. Extended Ontology: TradeRestrictions, ProhibitedProducts, Licences, Sanctions, Certificates, LegalClauses, AdditionalDuties
+    for rest in db.query(TradeRestriction).all():
+        is_prohib = rest.restriction_type == "PROHIBITION"
+        node_label = "ProhibitedProduct" if is_prohib else "TradeRestriction"
+        rid = f"restriction:{rest.restriction_id}"
+        client.upsert_node(
+            rid,
+            node_label,
+            {
+                "restriction_id": rest.restriction_id,
+                "restriction_type": rest.restriction_type,
+                "title": rest.title[:200],
+                "country": rest.country,
+                "jurisdiction": rest.jurisdiction,
+                "legal_status": rest.legal_status,
+                "source_url": rest.source_url,
+                "hs_prefixes": ",".join(rest.hs_prefixes or []),
+            },
+        )
+        for hsp in rest.hs_prefixes or []:
+            hs_id = f"hs:{hsp}"
+            client.upsert_node(hs_id, "HSCode", {"code": hsp})
+            client.upsert_edge(rid, hs_id, "APPLIES_TO")
+            client.upsert_edge(hs_id, rid, "PROHIBITED_BY" if is_prohib else "RESTRICTED_BY")
+
+        for lic_name in rest.required_licences or []:
+            is_exp = "EXPORT" in lic_name.upper() or rest.restriction_type == "DUAL_USE"
+            lic_lbl = "ExportLicence" if is_exp else "ImportLicence"
+            lid = f"licence:{rest.country}:{abs(hash(lic_name)) % 1000000}"
+            client.upsert_node(lid, lic_lbl, {"licence_name": lic_name, "authority": rest.authority, "country": rest.country})
+            client.upsert_edge(rid, lid, "REQUIRES_LICENCE")
+
+        if rest.restriction_type == "ADDITIONAL_DUTY":
+            ad_id = f"add_duty:{rest.restriction_id}"
+            client.upsert_node(ad_id, "AdditionalDuty", {"duty_name": rest.title[:160], "country": rest.country, "legal_basis": rest.source_url})
+            for hsp in rest.hs_prefixes or []:
+                client.upsert_edge(f"hs:{hsp}", ad_id, "SUBJECT_TO_ADDITIONAL_DUTY")
+
+    # Standard Additional Duties for India & UK
+    for ad_id, dname, ccode, rtxt in [
+        ("add_duty:IN_SWS_10", "India Social Welfare Surcharge (10% of BCD)", "IN", "10% on BCD"),
+        ("add_duty:IN_IGST_18", "India IGST (cascading on Customs Value + BCD + SWS + AIDC)", "IN", "18% IGST (typical electronics/batteries)"),
+        ("add_duty:GB_VAT_20", "UK Import VAT (standard rate)", "GB", "20%"),
+    ]:
+        client.upsert_node(ad_id, "AdditionalDuty", {"duty_name": dname, "country": ccode, "rate_text": rtxt})
+
+    for s in db.query(SanctionEntry).limit(120).all():
+        sid = f"sanction:{s.entry_id}"
+        client.upsert_node(
+            sid,
+            "Sanction",
+            {
+                "entry_id": s.entry_id,
+                "list_name": s.list_name,
+                "entity_name": s.entity_name[:180],
+                "program_or_regime": s.program_or_regime,
+                "source_url": s.source_url,
+            },
+        )
+        for tc in s.target_countries or []:
+            if len(tc) == 2:
+                client.upsert_node(f"country:{tc}", "Country", {"iso2": tc, "name": EXTRA_COUNTRIES.get(tc, tc)})
+                client.upsert_edge(f"country:{tc}", sid, "SUBJECT_TO_SANCTION")
+
+    for cert in db.query(OriginCertificate).all():
+        cid = f"cert:{cert.cert_id}"
+        client.upsert_node(
+            cid,
+            "CertificateOfOrigin",
+            {
+                "cert_id": cert.cert_id,
+                "document_name": cert.document_name,
+                "country": cert.country,
+                "certificate_type": cert.certificate_type,
+                "issue_date": cert.issue_date,
+            },
+        )
+        if cert.bom_id:
+            client.upsert_edge(f"bom:{cert.bom_id}", cid, "HAS_EVIDENCE")
+
+    # Key CETA LegalClauses & exceptions
+    ceta_clauses = [
+        ("clause:CETA_ART_3_5", "Article 3.5", "Qualifying Value Content (QVC / RVC Build-Down 40% EXW / 45% FOB / Build-Up 35%)", 5),
+        ("clause:CETA_ART_3_7_SIMPLE_ASSEMBLY", "Article 3.7(1)(n)", "Insufficient Working or Processing — simple assembly of parts does not confer originating status.", 8),
+        ("clause:CETA_ART_3_8_CUMULATION", "Article 3.8", "Bilateral Cumulation between UK and India.", 9),
+        ("clause:CETA_ART_3_9_DE_MINIMIS", "Article 3.9(1)(c)", "12.5% ex-works value de minimis tolerance for non-originating materials.", 10),
+    ]
+    for cl_id, art_ref, cl_txt, pg in ceta_clauses:
+        client.upsert_node(cl_id, "LegalClause", {"clause_id": cl_id, "article_reference": art_ref, "legal_text": cl_txt, "page_number": pg})
+        if db.query(OriginRule).filter(OriginRule.agreement_id == "UK_INDIA_CETA").first():
+            for vr_id in [
+                "UK_INDIA_CETA_PSR_8507_VERIFIED",
+                "UK_INDIA_CETA_PSR_8471_VERIFIED",
+                "UK_INDIA_CETA_PSR_8501_VERIFIED",
+                "UK_INDIA_CETA_PSR_62_VERIFIED",
+                "UK_INDIA_CETA_PSR_854143_VERIFIED",
+                "UK_INDIA_CETA_PSR_8517_VERIFIED",
+            ]:
+                if f"rule:{vr_id}" in client._local_graph.get("nodes", {}):
+                    client.upsert_edge(f"rule:{vr_id}", cl_id, "HAS_LEGAL_EXCEPTION")
+
+    for td in db.query(TradeDecisionRecord).order_by(TradeDecisionRecord.created_at.desc()).limit(30).all():
+        td_id = f"decision:{td.decision_id}"
+        client.upsert_node(
+            td_id,
+            "TradeDecision",
+            {
+                "decision_id": td.decision_id,
+                "final_trade_decision": td.final_trade_decision,
+                "trade_permissibility_status": td.trade_permissibility_status,
+                "fta_qualification_status": td.fta_qualification_status,
+            },
+        )
+
+    export_ontology_artifacts()
     client.flush()
-    summary = client.get_full_graph()
+    summary = client.get_full_graph(limit_nodes=10000)
     return {"nodes": summary["node_count"], "edges": summary["edge_count"]}

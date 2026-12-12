@@ -43,14 +43,27 @@ class Settings(BaseSettings):
     PLAYWRIGHT_HEADLESS: bool = True
     PLAYWRIGHT_TIMEOUT_MS: int = 25000
 
-    # Scheduler
-    SCHEDULER_ENABLED: bool = True
+    # Scheduler & Local-Only Inference
+    LOCAL_ONLY_INFERENCE: bool = True
+    SCHEDULER_ENABLED: bool = False
     DEFAULT_REFRESH_HOURS: int = 24
     REQUEST_TIMEOUT_SECONDS: int = 20
 
     # Optional LLM clause assistance
     OPENAI_API_KEY: str = ""
     LLM_EXTRACTION_MODEL: str = "gpt-4o-mini"
+
+    # Local Ollama & PC2 AI integration
+    OLLAMA_BASE_URL: str = "http://localhost:11434"
+    OLLAMA_MODEL: str = "qwen2.5:1.5b"
+    OLLAMA_EMBEDDING_MODEL: str = "nomic-embed-text:latest"
+    OLLAMA_TEMPERATURE: float = 0.1
+    OLLAMA_NUM_CTX: int = 8192
+    OLLAMA_TIMEOUT_SECONDS: int = 90
+    PC1_BASE_URL: str = "http://localhost:8000"
+    PC2_BASE_URL: str = "http://localhost:8100"
+    SERVICE_TOKEN: str = "tradelens-local-dev-token"
+    REQUIRE_SERVICE_TOKEN: bool = False
 
     @property
     def cors_origin_list(self) -> List[str]:

@@ -1,0 +1,365 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix tl: <https://tarrifiq.org/ontology#> .
+
+tl:APPLIES_RULE a owl:ObjectProperty ;
+    rdfs:label "APPLIES_RULE" ;
+    rdfs:comment "Assessment applies RoO" .
+
+tl:APPLIES_TO a owl:ObjectProperty ;
+    rdfs:label "APPLIES_TO" ;
+    rdfs:comment "Scope applicability" .
+
+tl:AdditionalDuty a owl:Class ;
+    rdfs:label "AdditionalDuty" ;
+    rdfs:comment "SWS, AIDC, IGST, Section 301, AD/CVD or safeguard charge" .
+
+tl:BOM a owl:Class ;
+    rdfs:label "BOM" ;
+    rdfs:comment "Bill of Materials header" .
+
+tl:CLASSIFIED_UNDER a owl:ObjectProperty ;
+    rdfs:label "CLASSIFIED_UNDER" ;
+    rdfs:comment "HS classification mapping" .
+
+tl:CONTAINS a owl:ObjectProperty ;
+    rdfs:label "CONTAINS" ;
+    rdfs:comment "Containment / nested hierarchy" .
+
+tl:CertificateOfOrigin a owl:Class ;
+    rdfs:label "CertificateOfOrigin" ;
+    rdfs:comment "Origin declaration or Certificate of Origin" .
+
+tl:ComplianceAssessment a owl:Class ;
+    rdfs:label "ComplianceAssessment" ;
+    rdfs:comment "Deterministic RoO assessment record" .
+
+tl:Component a owl:Class ;
+    rdfs:label "Component" ;
+    rdfs:comment "BOM component or sub-assembly" .
+
+tl:Country a owl:Class ;
+    rdfs:label "Country" ;
+    rdfs:comment "Sovereign trading country (IN, CN, GB, US, etc.)" .
+
+tl:CustomsNotification a owl:Class ;
+    rdfs:label "CustomsNotification" ;
+    rdfs:comment "Official customs notification or Federal Register rule" .
+
+tl:CustomsTerritory a owl:Class ;
+    rdfs:label "CustomsTerritory" ;
+    rdfs:comment "Customs territory e.g. GB vs XI Northern Ireland" .
+
+tl:EVALUATES a owl:ObjectProperty ;
+    rdfs:label "EVALUATES" ;
+    rdfs:comment "Assessment evaluates product" .
+
+tl:EXPORTS_TO a owl:ObjectProperty ;
+    rdfs:label "EXPORTS_TO" ;
+    rdfs:comment "Directional export corridor" .
+
+tl:ExportLicence a owl:Class ;
+    rdfs:label "ExportLicence" ;
+    rdfs:comment "Mandatory export licence or dual-use authorization" .
+
+tl:GOVERNED_BY a owl:ObjectProperty ;
+    rdfs:label "GOVERNED_BY" ;
+    rdfs:comment "Governing instrument or authority" .
+
+tl:HAS_BOM a owl:ObjectProperty ;
+    rdfs:label "HAS_BOM" ;
+    rdfs:comment "Product has Bill of Materials" .
+
+tl:HAS_EVIDENCE a owl:ObjectProperty ;
+    rdfs:label "HAS_EVIDENCE" ;
+    rdfs:comment "Backed by origin/compliance evidence" .
+
+tl:HAS_LEGAL_EXCEPTION a owl:ObjectProperty ;
+    rdfs:label "HAS_LEGAL_EXCEPTION" ;
+    rdfs:comment "De minimis, exclusion, or legal exception clause" .
+
+tl:HSCode a owl:Class ;
+    rdfs:label "HSCode" ;
+    rdfs:comment "WCO Harmonized System classification node" .
+
+tl:ImportLicence a owl:Class ;
+    rdfs:label "ImportLicence" ;
+    rdfs:comment "Mandatory import licence, permit, or registration" .
+
+tl:LegalClause a owl:Class ;
+    rdfs:label "LegalClause" ;
+    rdfs:comment "Specific treaty article or headnote clause" .
+
+tl:LegalDocument a owl:Class ;
+    rdfs:label "LegalDocument" ;
+    rdfs:comment "Official treaty, annex, or regulatory publication" .
+
+tl:ManufacturingProcess a owl:Class ;
+    rdfs:label "ManufacturingProcess" ;
+    rdfs:comment "Manufacturing or substantial transformation step" .
+
+tl:ORIGINATES_IN a owl:ObjectProperty ;
+    rdfs:label "ORIGINATES_IN" ;
+    rdfs:comment "Verified legal country of origin" .
+
+tl:OriginEvidence a owl:Class ;
+    rdfs:label "OriginEvidence" ;
+    rdfs:comment "Linked compliance verification evidence" .
+
+tl:PARTY_TO a owl:ObjectProperty ;
+    rdfs:label "PARTY_TO" ;
+    rdfs:comment "Country is party to FTA/PTA" .
+
+tl:PROHIBITED_BY a owl:ObjectProperty ;
+    rdfs:label "PROHIBITED_BY" ;
+    rdfs:comment "Subject to legal prohibition" .
+
+tl:Product a owl:Class ;
+    rdfs:label "Product" ;
+    rdfs:comment "Traded manufactured product" .
+
+tl:ProhibitedProduct a owl:Class ;
+    rdfs:label "ProhibitedProduct" ;
+    rdfs:comment "Product subject to verified import/export prohibition" .
+
+tl:REQUIRES_DOCUMENT a owl:ObjectProperty ;
+    rdfs:label "REQUIRES_DOCUMENT" ;
+    rdfs:comment "Requires documentary proof" .
+
+tl:REQUIRES_LICENCE a owl:ObjectProperty ;
+    rdfs:label "REQUIRES_LICENCE" ;
+    rdfs:comment "Requires import or export licence/registration" .
+
+tl:RESTRICTED_BY a owl:ObjectProperty ;
+    rdfs:label "RESTRICTED_BY" ;
+    rdfs:comment "Subject to regulatory restriction" .
+
+tl:RegulationVersion a owl:Class ;
+    rdfs:label "RegulationVersion" ;
+    rdfs:comment "Temporal version of a regulation or HS schedule" .
+
+tl:RegulatoryAuthority a owl:Class ;
+    rdfs:label "RegulatoryAuthority" ;
+    rdfs:comment "Competent customs or regulatory authority" .
+
+tl:RulesOfOrigin a owl:Class ;
+    rdfs:label "RulesOfOrigin" ;
+    rdfs:comment "Product-Specific Rule of Origin" .
+
+tl:SUBJECT_TO_ADDITIONAL_DUTY a owl:ObjectProperty ;
+    rdfs:label "SUBJECT_TO_ADDITIONAL_DUTY" ;
+    rdfs:comment "Additional duty, tax, or trade remedy applies" .
+
+tl:SUBJECT_TO_SANCTION a owl:ObjectProperty ;
+    rdfs:label "SUBJECT_TO_SANCTION" ;
+    rdfs:comment "Subject to official sanctions regime" .
+
+tl:SUPERSEDES a owl:ObjectProperty ;
+    rdfs:label "SUPERSEDES" ;
+    rdfs:comment "Newer version supersedes prior version" .
+
+tl:SUPPLIED_BY a owl:ObjectProperty ;
+    rdfs:label "SUPPLIED_BY" ;
+    rdfs:comment "Component sourced from supplier" .
+
+tl:SUPPORTS a owl:ObjectProperty ;
+    rdfs:label "SUPPORTS" ;
+    rdfs:comment "Legal or documentary support" .
+
+tl:Sanction a owl:Class ;
+    rdfs:label "Sanction" ;
+    rdfs:comment "Official sanctions list designation" .
+
+tl:Supplier a owl:Class ;
+    rdfs:label "Supplier" ;
+    rdfs:comment "Component vendor or manufacturer" .
+
+tl:TariffRate a owl:Class ;
+    rdfs:label "TariffRate" ;
+    rdfs:comment "Normalized tariff snapshot" .
+
+tl:TradeAgreement a owl:Class ;
+    rdfs:label "TradeAgreement" ;
+    rdfs:comment "FTA or PTA such as UK_INDIA_CETA or APTA_PSA" .
+
+tl:TradeCorridor a owl:Class ;
+    rdfs:label "TradeCorridor" ;
+    rdfs:comment "Directional export->import corridor" .
+
+tl:TradeDecision a owl:Class ;
+    rdfs:label "TradeDecision" ;
+    rdfs:comment "Full structured trade feasibility & duty decision" .
+
+tl:TradeLensOntology a owl:Ontology ;
+    rdfs:label "TarrifIQ Trade Compliance Ontology v2.0" .
+
+tl:TradeRestriction a owl:Class ;
+    rdfs:label "TradeRestriction" ;
+    rdfs:comment "Regulatory restriction, certification, or quota" .
+
+tl:UNDERGOES a owl:ObjectProperty ;
+    rdfs:label "UNDERGOES" ;
+    rdfs:comment "Undergoes manufacturing process" .
+
+tl:agreement_id a owl:DatatypeProperty .
+
+tl:agreement_type a owl:DatatypeProperty .
+
+tl:article_reference a owl:DatatypeProperty .
+
+tl:authority a owl:DatatypeProperty .
+
+tl:authority_id a owl:DatatypeProperty .
+
+tl:category a owl:DatatypeProperty .
+
+tl:cert_id a owl:DatatypeProperty .
+
+tl:certificate_type a owl:DatatypeProperty .
+
+tl:clause_id a owl:DatatypeProperty .
+
+tl:code a owl:DatatypeProperty .
+
+tl:corridor_id a owl:DatatypeProperty .
+
+tl:cost a owl:DatatypeProperty .
+
+tl:country a owl:DatatypeProperty .
+
+tl:country_code a owl:DatatypeProperty .
+
+tl:country_iso2 a owl:DatatypeProperty .
+
+tl:currency a owl:DatatypeProperty .
+
+tl:decision_id a owl:DatatypeProperty .
+
+tl:description a owl:DatatypeProperty .
+
+tl:document_name a owl:DatatypeProperty .
+
+tl:duty_name a owl:DatatypeProperty .
+
+tl:duty_type a owl:DatatypeProperty .
+
+tl:effective_from a owl:DatatypeProperty .
+
+tl:effective_to a owl:DatatypeProperty .
+
+tl:entity_name a owl:DatatypeProperty .
+
+tl:entry_id a owl:DatatypeProperty .
+
+tl:entry_into_force a owl:DatatypeProperty .
+
+tl:evidence_type a owl:DatatypeProperty .
+
+tl:exporting_country a owl:DatatypeProperty .
+
+tl:final_trade_decision a owl:DatatypeProperty .
+
+tl:fta_qualification_status a owl:DatatypeProperty .
+
+tl:has_active_fta a owl:DatatypeProperty .
+
+tl:hs_code a owl:DatatypeProperty .
+
+tl:hs_prefix a owl:DatatypeProperty .
+
+tl:hs_prefixes a owl:DatatypeProperty .
+
+tl:hs_version a owl:DatatypeProperty .
+
+tl:importing_country a owl:DatatypeProperty .
+
+tl:is_simple_assembly a owl:DatatypeProperty .
+
+tl:iso2 a owl:DatatypeProperty .
+
+tl:issue_date a owl:DatatypeProperty .
+
+tl:jurisdiction a owl:DatatypeProperty .
+
+tl:legal_basis a owl:DatatypeProperty .
+
+tl:legal_status a owl:DatatypeProperty .
+
+tl:legal_text a owl:DatatypeProperty .
+
+tl:licence_name a owl:DatatypeProperty .
+
+tl:list_name a owl:DatatypeProperty .
+
+tl:location_country a owl:DatatypeProperty .
+
+tl:mass_g a owl:DatatypeProperty .
+
+tl:mfn_rate a owl:DatatypeProperty .
+
+tl:name a owl:DatatypeProperty .
+
+tl:number a owl:DatatypeProperty .
+
+tl:origin_status a owl:DatatypeProperty .
+
+tl:outcome a owl:DatatypeProperty .
+
+tl:page_number a owl:DatatypeProperty .
+
+tl:portal_url a owl:DatatypeProperty .
+
+tl:preferential_rate a owl:DatatypeProperty .
+
+tl:primary_agreement_id a owl:DatatypeProperty .
+
+tl:program_or_regime a owl:DatatypeProperty .
+
+tl:rate_text a owl:DatatypeProperty .
+
+tl:regulatory_regime a owl:DatatypeProperty .
+
+tl:restriction_id a owl:DatatypeProperty .
+
+tl:restriction_type a owl:DatatypeProperty .
+
+tl:route a owl:DatatypeProperty .
+
+tl:rule_id a owl:DatatypeProperty .
+
+tl:rule_type a owl:DatatypeProperty .
+
+tl:rvc_threshold a owl:DatatypeProperty .
+
+tl:sha256 a owl:DatatypeProperty .
+
+tl:short_name a owl:DatatypeProperty .
+
+tl:source a owl:DatatypeProperty .
+
+tl:source_table a owl:DatatypeProperty .
+
+tl:source_url a owl:DatatypeProperty .
+
+tl:status a owl:DatatypeProperty .
+
+tl:summary a owl:DatatypeProperty .
+
+tl:tariff_shift_level a owl:DatatypeProperty .
+
+tl:territory_code a owl:DatatypeProperty .
+
+tl:title a owl:DatatypeProperty .
+
+tl:trade_permissibility_status a owl:DatatypeProperty .
+
+tl:type a owl:DatatypeProperty .
+
+tl:url a owl:DatatypeProperty .
+
+tl:value a owl:DatatypeProperty .
+
+tl:verification_status a owl:DatatypeProperty .
+
+tl:version_id a owl:DatatypeProperty .
+

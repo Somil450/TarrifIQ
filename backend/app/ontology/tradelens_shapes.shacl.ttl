@@ -1,0 +1,297 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix tl: <https://tarrifiq.org/ontology#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+tl:AdditionalDutyShape a sh:NodeShape ;
+    sh:property tl:AdditionalDuty_prop_0_duty_name,
+        tl:AdditionalDuty_prop_1_country ;
+    sh:targetClass tl:AdditionalDuty .
+
+tl:BOMShape a sh:NodeShape ;
+    sh:property tl:BOM_prop_0_name,
+        tl:BOM_prop_1_hs_code ;
+    sh:targetClass tl:BOM .
+
+tl:CertificateOfOriginShape a sh:NodeShape ;
+    sh:property tl:CertificateOfOrigin_prop_0_cert_id,
+        tl:CertificateOfOrigin_prop_1_document_name,
+        tl:CertificateOfOrigin_prop_2_country ;
+    sh:targetClass tl:CertificateOfOrigin .
+
+tl:ComplianceAssessmentShape a sh:NodeShape ;
+    sh:property tl:ComplianceAssessment_prop_0_outcome,
+        tl:ComplianceAssessment_prop_1_route,
+        tl:ComplianceAssessment_prop_2_hs_code ;
+    sh:targetClass tl:ComplianceAssessment .
+
+tl:ComponentShape a sh:NodeShape ;
+    sh:property tl:Component_prop_0_name ;
+    sh:targetClass tl:Component .
+
+tl:CountryShape a sh:NodeShape ;
+    sh:property tl:Country_prop_0_iso2,
+        tl:Country_prop_1_name ;
+    sh:targetClass tl:Country .
+
+tl:CustomsNotificationShape a sh:NodeShape ;
+    sh:property tl:CustomsNotification_prop_0_number,
+        tl:CustomsNotification_prop_1_title ;
+    sh:targetClass tl:CustomsNotification .
+
+tl:CustomsTerritoryShape a sh:NodeShape ;
+    sh:property tl:CustomsTerritory_prop_0_territory_code,
+        tl:CustomsTerritory_prop_1_name ;
+    sh:targetClass tl:CustomsTerritory .
+
+tl:ExportLicenceShape a sh:NodeShape ;
+    sh:property tl:ExportLicence_prop_0_licence_name ;
+    sh:targetClass tl:ExportLicence .
+
+tl:HSCodeShape a sh:NodeShape ;
+    sh:property tl:HSCode_prop_0_code ;
+    sh:targetClass tl:HSCode .
+
+tl:ImportLicenceShape a sh:NodeShape ;
+    sh:property tl:ImportLicence_prop_0_licence_name ;
+    sh:targetClass tl:ImportLicence .
+
+tl:LegalClauseShape a sh:NodeShape ;
+    sh:property tl:LegalClause_prop_0_clause_id,
+        tl:LegalClause_prop_1_article_reference ;
+    sh:targetClass tl:LegalClause .
+
+tl:LegalDocumentShape a sh:NodeShape ;
+    sh:property tl:LegalDocument_prop_0_title ;
+    sh:targetClass tl:LegalDocument .
+
+tl:ManufacturingProcessShape a sh:NodeShape ;
+    sh:property tl:ManufacturingProcess_prop_0_name ;
+    sh:targetClass tl:ManufacturingProcess .
+
+tl:OriginEvidenceShape a sh:NodeShape ;
+    sh:property tl:OriginEvidence_prop_0_evidence_type,
+        tl:OriginEvidence_prop_1_summary ;
+    sh:targetClass tl:OriginEvidence .
+
+tl:ProductShape a sh:NodeShape ;
+    sh:property tl:Product_prop_0_name,
+        tl:Product_prop_1_hs_code ;
+    sh:targetClass tl:Product .
+
+tl:ProhibitedProductShape a sh:NodeShape ;
+    sh:property tl:ProhibitedProduct_prop_0_restriction_id,
+        tl:ProhibitedProduct_prop_1_title ;
+    sh:targetClass tl:ProhibitedProduct .
+
+tl:RegulationVersionShape a sh:NodeShape ;
+    sh:property tl:RegulationVersion_prop_0_version_id,
+        tl:RegulationVersion_prop_1_legal_status ;
+    sh:targetClass tl:RegulationVersion .
+
+tl:RegulatoryAuthorityShape a sh:NodeShape ;
+    sh:property tl:RegulatoryAuthority_prop_0_authority_id,
+        tl:RegulatoryAuthority_prop_1_short_name,
+        tl:RegulatoryAuthority_prop_2_country ;
+    sh:targetClass tl:RegulatoryAuthority .
+
+tl:RulesOfOriginShape a sh:NodeShape ;
+    sh:property tl:RulesOfOrigin_prop_0_rule_id,
+        tl:RulesOfOrigin_prop_1_rule_type ;
+    sh:targetClass tl:RulesOfOrigin .
+
+tl:SanctionShape a sh:NodeShape ;
+    sh:property tl:Sanction_prop_0_entry_id,
+        tl:Sanction_prop_1_list_name,
+        tl:Sanction_prop_2_entity_name ;
+    sh:targetClass tl:Sanction .
+
+tl:SupplierShape a sh:NodeShape ;
+    sh:property tl:Supplier_prop_0_name ;
+    sh:targetClass tl:Supplier .
+
+tl:TariffRateShape a sh:NodeShape ;
+    sh:property tl:TariffRate_prop_0_importing_country,
+        tl:TariffRate_prop_1_duty_type ;
+    sh:targetClass tl:TariffRate .
+
+tl:TradeAgreementShape a sh:NodeShape ;
+    sh:property tl:TradeAgreement_prop_0_name,
+        tl:TradeAgreement_prop_1_status ;
+    sh:targetClass tl:TradeAgreement .
+
+tl:TradeCorridorShape a sh:NodeShape ;
+    sh:property tl:TradeCorridor_prop_0_corridor_id,
+        tl:TradeCorridor_prop_1_exporting_country,
+        tl:TradeCorridor_prop_2_importing_country ;
+    sh:targetClass tl:TradeCorridor .
+
+tl:TradeDecisionShape a sh:NodeShape ;
+    sh:property tl:TradeDecision_prop_0_decision_id,
+        tl:TradeDecision_prop_1_final_trade_decision ;
+    sh:targetClass tl:TradeDecision .
+
+tl:TradeRestrictionShape a sh:NodeShape ;
+    sh:property tl:TradeRestriction_prop_0_restriction_id,
+        tl:TradeRestriction_prop_1_restriction_type,
+        tl:TradeRestriction_prop_2_title ;
+    sh:targetClass tl:TradeRestriction .
+
+tl:AdditionalDuty_prop_0_duty_name sh:minCount 1 ;
+    sh:path tl:duty_name .
+
+tl:AdditionalDuty_prop_1_country sh:minCount 1 ;
+    sh:path tl:country .
+
+tl:BOM_prop_0_name sh:minCount 1 ;
+    sh:path tl:name .
+
+tl:BOM_prop_1_hs_code sh:minCount 1 ;
+    sh:path tl:hs_code .
+
+tl:CertificateOfOrigin_prop_0_cert_id sh:minCount 1 ;
+    sh:path tl:cert_id .
+
+tl:CertificateOfOrigin_prop_1_document_name sh:minCount 1 ;
+    sh:path tl:document_name .
+
+tl:CertificateOfOrigin_prop_2_country sh:minCount 1 ;
+    sh:path tl:country .
+
+tl:ComplianceAssessment_prop_0_outcome sh:minCount 1 ;
+    sh:path tl:outcome .
+
+tl:ComplianceAssessment_prop_1_route sh:minCount 1 ;
+    sh:path tl:route .
+
+tl:ComplianceAssessment_prop_2_hs_code sh:minCount 1 ;
+    sh:path tl:hs_code .
+
+tl:Component_prop_0_name sh:minCount 1 ;
+    sh:path tl:name .
+
+tl:Country_prop_0_iso2 sh:minCount 1 ;
+    sh:path tl:iso2 .
+
+tl:Country_prop_1_name sh:minCount 1 ;
+    sh:path tl:name .
+
+tl:CustomsNotification_prop_0_number sh:minCount 1 ;
+    sh:path tl:number .
+
+tl:CustomsNotification_prop_1_title sh:minCount 1 ;
+    sh:path tl:title .
+
+tl:CustomsTerritory_prop_0_territory_code sh:minCount 1 ;
+    sh:path tl:territory_code .
+
+tl:CustomsTerritory_prop_1_name sh:minCount 1 ;
+    sh:path tl:name .
+
+tl:ExportLicence_prop_0_licence_name sh:minCount 1 ;
+    sh:path tl:licence_name .
+
+tl:HSCode_prop_0_code sh:minCount 1 ;
+    sh:path tl:code .
+
+tl:ImportLicence_prop_0_licence_name sh:minCount 1 ;
+    sh:path tl:licence_name .
+
+tl:LegalClause_prop_0_clause_id sh:minCount 1 ;
+    sh:path tl:clause_id .
+
+tl:LegalClause_prop_1_article_reference sh:minCount 1 ;
+    sh:path tl:article_reference .
+
+tl:LegalDocument_prop_0_title sh:minCount 1 ;
+    sh:path tl:title .
+
+tl:ManufacturingProcess_prop_0_name sh:minCount 1 ;
+    sh:path tl:name .
+
+tl:OriginEvidence_prop_0_evidence_type sh:minCount 1 ;
+    sh:path tl:evidence_type .
+
+tl:OriginEvidence_prop_1_summary sh:minCount 1 ;
+    sh:path tl:summary .
+
+tl:Product_prop_0_name sh:minCount 1 ;
+    sh:path tl:name .
+
+tl:Product_prop_1_hs_code sh:minCount 1 ;
+    sh:path tl:hs_code .
+
+tl:ProhibitedProduct_prop_0_restriction_id sh:minCount 1 ;
+    sh:path tl:restriction_id .
+
+tl:ProhibitedProduct_prop_1_title sh:minCount 1 ;
+    sh:path tl:title .
+
+tl:RegulationVersion_prop_0_version_id sh:minCount 1 ;
+    sh:path tl:version_id .
+
+tl:RegulationVersion_prop_1_legal_status sh:minCount 1 ;
+    sh:path tl:legal_status .
+
+tl:RegulatoryAuthority_prop_0_authority_id sh:minCount 1 ;
+    sh:path tl:authority_id .
+
+tl:RegulatoryAuthority_prop_1_short_name sh:minCount 1 ;
+    sh:path tl:short_name .
+
+tl:RegulatoryAuthority_prop_2_country sh:minCount 1 ;
+    sh:path tl:country .
+
+tl:RulesOfOrigin_prop_0_rule_id sh:minCount 1 ;
+    sh:path tl:rule_id .
+
+tl:RulesOfOrigin_prop_1_rule_type sh:minCount 1 ;
+    sh:path tl:rule_type .
+
+tl:Sanction_prop_0_entry_id sh:minCount 1 ;
+    sh:path tl:entry_id .
+
+tl:Sanction_prop_1_list_name sh:minCount 1 ;
+    sh:path tl:list_name .
+
+tl:Sanction_prop_2_entity_name sh:minCount 1 ;
+    sh:path tl:entity_name .
+
+tl:Supplier_prop_0_name sh:minCount 1 ;
+    sh:path tl:name .
+
+tl:TariffRate_prop_0_importing_country sh:minCount 1 ;
+    sh:path tl:importing_country .
+
+tl:TariffRate_prop_1_duty_type sh:minCount 1 ;
+    sh:path tl:duty_type .
+
+tl:TradeAgreement_prop_0_name sh:minCount 1 ;
+    sh:path tl:name .
+
+tl:TradeAgreement_prop_1_status sh:minCount 1 ;
+    sh:path tl:status .
+
+tl:TradeCorridor_prop_0_corridor_id sh:minCount 1 ;
+    sh:path tl:corridor_id .
+
+tl:TradeCorridor_prop_1_exporting_country sh:minCount 1 ;
+    sh:path tl:exporting_country .
+
+tl:TradeCorridor_prop_2_importing_country sh:minCount 1 ;
+    sh:path tl:importing_country .
+
+tl:TradeDecision_prop_0_decision_id sh:minCount 1 ;
+    sh:path tl:decision_id .
+
+tl:TradeDecision_prop_1_final_trade_decision sh:minCount 1 ;
+    sh:path tl:final_trade_decision .
+
+tl:TradeRestriction_prop_0_restriction_id sh:minCount 1 ;
+    sh:path tl:restriction_id .
+
+tl:TradeRestriction_prop_1_restriction_type sh:minCount 1 ;
+    sh:path tl:restriction_type .
+
+tl:TradeRestriction_prop_2_title sh:minCount 1 ;
+    sh:path tl:title .
+

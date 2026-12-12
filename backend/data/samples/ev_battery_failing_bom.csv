@@ -1,0 +1,5 @@
+component_name,hs_code,supplier_country,country_of_origin,component_cost,currency,quantity,unit,manufacturing_process,origin_status,evidence_reference
+Battery cells (Imported High Value),850760,CN,CN,45000,INR,100,cells,Cell manufacturing,NON_ORIGINATING,Sample CN invoice (high value)
+Circuit board (BMS PCB),853400,JP,JP,10000,INR,1,unit,PCB fabrication,NON_ORIGINATING,Sample JP datasheet
+Aluminum casing,761699,IN,IN,15000,INR,1,unit,Stamping & machining,ORIGINATING,Sample IN mill cert
+Module assembly & testing,850760,IN,IN,15000,INR,1,pack,Welding & BMS testing,ORIGINATING,Sample IN work order

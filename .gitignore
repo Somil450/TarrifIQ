@@ -22,6 +22,7 @@ frontend/.vite/
 backend/data/tradelens.db
 backend/data/processed/graph_fallback.json
 backend/data/raw/bom_datasets/hf_electronic_components.json
+backend/data/raw/sanctions/
 backend/data/evidence/
 *.db
 *.db.bak

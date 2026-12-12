@@ -1,0 +1,4 @@
+component_name,hs_code,supplier_country,country_of_origin,component_cost,currency,quantity,unit,manufacturing_process,origin_status,evidence_reference
+CMOS Microcontroller Die,854231,CN,CN,1900,INR,1,unit,Wafer fabrication,NON_ORIGINATING,Sample CN fab invoice
+MLCC Capacitors & Resistors,853224,CN,CN,700,INR,20,pcs,Ceramic firing,NON_ORIGINATING,Sample CN passive invoice
+Multi-Layer FR4 PCB & Assembly,853400,IN,IN,1900,INR,1,unit,PCB etching & SMT,ORIGINATING,Sample IN EMS work order

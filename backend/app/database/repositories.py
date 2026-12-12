@@ -169,14 +169,20 @@ def find_origin_rules_for_hs(db: Session, agreement_id: str, hs_code: str) -> Li
     rules = db.query(OriginRule).filter(OriginRule.agreement_id == agreement_id).all()
     matched = []
     for rule in rules:
-        prefix = "".join(ch for ch in rule.hs_code_prefix if ch.isdigit())
+        raw_prefix = (rule.hs_code_prefix or "").strip().upper()
+        if raw_prefix in {"ALL", "*"}:
+            matched.append(rule)
+            continue
+        prefix = "".join(ch for ch in raw_prefix if ch.isdigit())
         if prefix and digits.startswith(prefix):
             matched.append(rule)
-    # Sort longest/most-specific HS prefix first, preferring HUMAN_VERIFIED over unreviewed extractions
+    # Sort most-specific HS prefix first, preferring HUMAN_VERIFIED/OFFICIAL_DOCUMENT over unreviewed extractions;
+    # general agreement-wide rules ("ALL") sort after HS-specific rules.
     matched.sort(
         key=lambda r: (
-            len("".join(c for c in r.hs_code_prefix if c.isdigit())),
-            1 if (r.verification_status or "").upper() == "HUMAN_VERIFIED" else 0,
+            0 if (r.hs_code_prefix or "").strip().upper() in {"ALL", "*"} else 1,
+            len("".join(c for c in (r.hs_code_prefix or "") if c.isdigit())),
+            1 if (r.verification_status or "").upper() in {"HUMAN_VERIFIED", "OFFICIAL_DOCUMENT"} else 0,
         ),
         reverse=True,
     )

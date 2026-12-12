@@ -1,0 +1,5 @@
+component_name,hs_code,supplier_country,country_of_origin,component_cost,currency,quantity,unit,manufacturing_process,origin_status,evidence_reference
+5G RF SoC & Memory Package,854231,CN,CN,7500,INR,1,unit,IC packaging,NON_ORIGINATING,Sample CN semiconductor invoice
+AMOLED Display Assembly,852412,KR,KR,4500,INR,1,unit,OLED panel fab,NON_ORIGINATING,Sample KR invoice
+Li-ion Pouch Battery & Camera Module,850760,IN,IN,4500,INR,1,set,Cell pack & lens assembly,ORIGINATING,Sample IN supplier declaration
+"Mainboard SMT, Enclosure & Final Test",851713,IN,IN,8500,INR,1,unit,"SMT, RF calibration & assembly",ORIGINATING,Sample IN work order

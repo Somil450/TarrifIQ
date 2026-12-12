@@ -1,0 +1,4 @@
+component_name,hs_code,supplier_country,country_of_origin,component_cost,currency,quantity,unit,manufacturing_process,origin_status,evidence_reference
+Woven 100% Cotton Poplin Fabric,520821,IN,IN,520,INR,1.8,m,"Spinning, weaving & dyeing",ORIGINATING,Sample IN textile mill cert
+Interlining & Buttons,960621,CN,CN,120,INR,10,pcs,Molding,NON_ORIGINATING,Sample CN trim invoice
+"Cutting, Stitching & Finishing",620520,IN,IN,560,INR,1,unit,Apparel cutting & sewing,ORIGINATING,Sample IN garment factory log

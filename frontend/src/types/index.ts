@@ -357,3 +357,93 @@ export interface DatasetRegistryEntry {
   next_refresh_at?: string | null
   validation_report_json: Record<string, any>
 }
+
+export interface StructuredTradeAssessment {
+  assessment_id: string
+  product: {
+    name: string
+    hs_code: string
+    classification_status: string
+    bom_id?: string | null
+  }
+  trade_corridor: {
+    export_country: string
+    import_country: string
+    import_jurisdiction?: string | null
+    assessment_date?: string | null
+  }
+  trade_permissibility: {
+    status: string
+    reason?: string | null
+    checked_regulations: Array<Record<string, any>>
+    prohibitions?: Array<Record<string, any>>
+    restrictions: Array<Record<string, any>>
+    required_licences: Array<Record<string, any>>
+    sanction_hits?: Array<Record<string, any>>
+    coverage_gaps: string[]
+  }
+  fta_assessment: {
+    agreement?: string | null
+    agreement_id?: string | null
+    agreement_status?: string | null
+    agreement_effective_date?: string | null
+    qualification_status: string
+    rule_applied_id?: string | null
+    rule_summary?: string | null
+    required_qvc_percent?: number | null
+    calculated_qvc_percent?: number | null
+    rvc_method?: string | null
+    tariff_shift_status: string
+    explanation?: string | null
+  }
+  duty_assessment: {
+    currency: string
+    ex_works_price?: number | null
+    fob_value?: number | null
+    customs_value?: number | null
+    mfn_rate_pct?: number | null
+    mfn_rate_text?: string | null
+    preferential_rate_pct?: number | null
+    preferential_rate_text?: string | null
+    standard_duty?: number | null
+    preferential_duty?: number | null
+    additional_duties: Array<Record<string, any>>
+    estimated_total_duty?: number | null
+    estimated_savings?: number | null
+    estimated_landed_cost?: number | null
+    estimated_landed_cost_usd?: number | null
+    assumptions?: string[]
+  }
+  final_trade_decision: string
+  required_documents: Array<Record<string, any>>
+  missing_information: string[]
+  alternative_scenarios: Array<Record<string, any>>
+  sourcing_optimization_summary?: Record<string, any> | null
+  knowledge_graph_paths: string[]
+  knowledge_graph_subgraph?: {
+    backend?: string
+    nodes: GraphNode[]
+    edges: GraphEdge[]
+  }
+  calculation_trace: Array<Record<string, any>>
+  legal_evidence: Array<Record<string, any>>
+  assessment_limitations: string[]
+  legal_disclaimer?: string
+}
+
+export interface AIChatResponse {
+  session_id: string
+  run_id: string
+  model_used?: string
+  intent?: string
+  answer: string
+  trade_decision?: StructuredTradeAssessment | null
+  rag_citations: Array<{
+    document_id?: string
+    article?: string
+    page_number?: number
+    source_url?: string
+    rerank_score?: number
+  }>
+  decision_trace: Array<{ node: string; detail: string; ms: number }>
+}

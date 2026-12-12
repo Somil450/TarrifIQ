@@ -15,6 +15,18 @@ const STYLE_MAP: Record<string, string> = {
   REQUIRES_HUMAN_REVIEW: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
   REQUIRES_HUMAN_VERIFICATION: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
 
+  // Trade Permissibility & 7 Final Trade Decisions
+  TRADE_POSSIBLE_WITH_PREFERENTIAL_DUTY: 'bg-teal-500/20 text-teal-300 border-teal-500/40',
+  TRADE_POSSIBLE_WITH_STANDARD_DUTY: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
+  TRADE_POSSIBLE_WITH_NON_PREFERENTIAL_DUTY: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
+  TRADE_CONDITIONAL_ON_AUTHORIZATION: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+  TRADE_PROHIBITED: 'bg-rose-500/25 text-rose-200 border-rose-500/50',
+  TRADE_STATUS_UNDETERMINED: 'bg-slate-600/30 text-slate-200 border-slate-500/40',
+  PERMITTED_WITHIN_CHECKED_SCOPE: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
+  PROHIBITED: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+  RESTRICTED_LICENCE_REQUIRED: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+  CONDITIONAL: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+
   // Data Freshness & Verification
   CURRENT: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
   LIVE_RETRIEVED: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',

@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import List, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
@@ -12,7 +13,9 @@ from app.database.models import (
     HSClassification,
     HSCorrelation,
     HSVersion,
+    LegalDocument,
     OriginCertificate,
+    Product,
     RegulatoryRequirement,
 )
 from app.database.schemas import (
@@ -173,3 +176,55 @@ def api_regulatory_requirements(
         pat = f"%{q.strip()}%"
         query = query.filter((RegulatoryRequirement.title.ilike(pat)) | (RegulatoryRequirement.technical_requirements.ilike(pat)))
     return query.limit(limit).all()
+
+
+@router.get("/documents")
+def api_list_legal_documents(agreement_or_country: Optional[str] = Query(None), db: Session = Depends(get_db)):
+    q = db.query(LegalDocument)
+    if agreement_or_country:
+        q = q.filter(LegalDocument.country_or_agreement == agreement_or_country)
+    rows = q.all()
+    return [
+        {
+            "doc_id": d.doc_id,
+            "title": d.title,
+            "doc_type": d.doc_type,
+            "country_or_agreement": d.country_or_agreement,
+            "source_url": d.source_url,
+            "local_path": d.local_path,
+            "published_at": d.published_at,
+            "sha256_hash": d.sha256_hash,
+            "page_count": d.page_count,
+            "verification_status": d.verification_status,
+        }
+        for d in rows
+    ]
+
+
+@router.get("/documents/{doc_id}/content")
+def api_get_legal_document_content(doc_id: str, db: Session = Depends(get_db)):
+    doc = db.query(LegalDocument).filter(LegalDocument.doc_id == doc_id).first()
+    if not doc or not doc.local_path:
+        raise HTTPException(status_code=404, detail=f"Document '{doc_id}' not found.")
+    p = Path(doc.local_path).resolve()
+    data_root = DATA_DIR.resolve()
+    if not str(p).startswith(str(data_root)) or not p.exists():
+        raise HTTPException(status_code=404, detail="Approved document file unavailable.")
+    return FileResponse(str(p), filename=p.name)
+
+
+@router.get("/products")
+def api_list_products(q: Optional[str] = Query(None), limit: int = Query(100, ge=1, le=500), db: Session = Depends(get_db)):
+    query = db.query(Product)
+    if q:
+        pat = f"%{q.strip()}%"
+        query = query.filter((Product.product_name.ilike(pat)) | (Product.hs_code.ilike(pat)))
+    return query.limit(limit).all()
+
+
+@router.get("/products/{product_id}")
+def api_get_product(product_id: str, db: Session = Depends(get_db)):
+    prod = db.query(Product).filter(Product.product_id == product_id).first()
+    if not prod:
+        raise HTTPException(status_code=404, detail="Product not found.")
+    return prod

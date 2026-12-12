@@ -20,8 +20,8 @@ TradeLens separates core structured trade systems from experimental AI/LLM workf
 
 | Layer | Host | Responsibilities | Technology Stack |
 |---|---|---|---|
-| **TarrifIQ Core Platform** | **PC1** *(This Repo)* | Government data collectors, tariff normalization & snapshots, FTA/PSR documents, BOM repository, deterministic compliance engine, Knowledge Graph, React UI | FastAPI, SQLAlchemy, SQLite / PostgreSQL 16, Neo4j 5.25 + fallback JSON, Playwright, PyMuPDF, pdfplumber, React 18 + TypeScript + Vite |
-| **TarrifIQ AI Platform (`tradelens-ai`)** | **PC2** *(Independent Service)* | Local LLM inference, Hybrid RAG (`pgvector` + `tsvector` + cross-encoder reranking), 13-node LangGraph orchestrator, validated tool calling, QLoRA fine-tuning & 4-way evaluation, 4-country regulatory intelligence | FastAPI, LangGraph, Ollama / vLLM, PostgreSQL 16 + `pgvector`, `BAAI/bge-m3`, `bge-reranker-v2-m3`, Transformers + PEFT + TRL |
+| **TarrifIQ Core Platform** | **PC1** *(This Repo: `backend/`)* | Government data collectors, sanctions/restrictions screening, tariff normalization & snapshots, FTA/PSR documents, BOM repository, deterministic compliance/feasibility/duty/MILP sourcing engines, 27-class Ontology + Knowledge Graph, React UI | FastAPI, SQLAlchemy (33 tables), SQLite / PostgreSQL 16, Neo4j 5.25 + fallback JSON, SciPy MILP, ReportLab, RDFLib + pySHACL, Playwright, PyMuPDF, pdfplumber, React 18 + TypeScript + Vite |
+| **TarrifIQ AI Platform (`pc2_ai`)** | **PC2** *(This Repo: `pc2_ai/` on `:8100`)* | Local Ollama inference (`qwen2.5:1.5b` / `qwen3:4b`), Hybrid RAG (`FAISS` + SQLite `FTS5`/`BM25` + RRF + `hybrid_cross_feature` reranker), 13-stage LangGraph orchestrator, 21 validated PC1-backed tools, QLoRA dataset & pipeline | FastAPI, LangGraph, Ollama (`http://localhost:11434`), `nomic-embed-text:latest` / `BAAI/bge-m3`, `faiss-cpu`, `rank-bm25`, Transformers + PEFT + TRL (pipeline) |
 
 **Integration Rule:** PC2 communicates with PC1 strictly through verified HTTP REST endpoints (`/api/*`) and approved document exports — PC2 never directly accesses or mutates PC1's database.
 
@@ -86,30 +86,30 @@ docker compose up --build
 - Backend API & Swagger Docs: `http://localhost:8000/docs`
 - Neo4j Browser: `http://localhost:7474`
 
-### Option B: Local Standalone Setup
+### Option B: Local Standalone Setup (PC1 + PC2 + Frontend)
 
-#### 1. Backend
-```bash
-cd backend
-python -m venv .venv
-# Windows PowerShell: .venv\Scripts\Activate.ps1  |  Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
-playwright install chromium
-cd ..
-python scripts/seed_database.py
-uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000
+#### 1. Virtual Environment & Database Bootstrap
+```powershell
+uv venv .venv --python 3.12
+.\.venv\Scripts\python.exe scripts/bootstrap_full_database.py
 ```
 
-#### 2. Frontend
-```bash
-cd frontend
-npm install
-npm run dev
+#### 2. Start Services (Three Terminals or `scripts/start_tarrifiq.ps1`)
+```powershell
+# Terminal 1 — PC1 Core API (:8000)
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000
+
+# Terminal 2 — PC2 AI Service (:8100, requires Ollama running at http://localhost:11434)
+.\.venv\Scripts\python.exe -m uvicorn pc2_ai.app.main:app --host 0.0.0.0 --port 8100
+
+# Terminal 3 — Frontend UI (:5173)
+cd frontend; npm install; npm run dev
 ```
 
-#### 3. Run Tests
-```bash
-pytest backend/tests -v
+#### 3. Run Tests & Knowledge Forge Benchmark
+```powershell
+.\.venv\Scripts\python.exe -m pytest backend/tests -v -p no:langsmith
+.\.venv\Scripts\python.exe benchmarks/run_knowledge_forge_eval.py
 ```
 
 ---

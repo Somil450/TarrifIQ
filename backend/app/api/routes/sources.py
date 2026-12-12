@@ -103,6 +103,22 @@ async def api_import_official_document(
             upsert_tariff_record(db, norm)
             imported_count += 1
 
+    source_id_map = {
+        "CN": "china_customs_portal",
+        "IN": "india_icegate_portal",
+        "GB": "uk_hmrc_api",
+        "US": "us_usitc_hts_api",
+    }
+    if imported_count > 0 and iso2 in source_id_map:
+        ds = db.query(DataSource).filter(DataSource.source_id == source_id_map[iso2]).first()
+        if ds:
+            ds.status = "CURRENT"
+            ds.last_attempted_at = now
+            ds.last_successful_at = now
+            ds.records_extracted = (ds.records_extracted or 0) + imported_count
+            ds.error_details = None
+            db.commit()
+
     rebuild_knowledge_graph(db)
     return {
         "status": "imported",

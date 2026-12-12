@@ -2738,8 +2738,19 @@ $(document).ready(function() {
                     <div class="row g-0 header-carousel-item align-items-center">
                         <div class="carousel-img">
                             <img 
+                                src="WriteReadData/MD32145/7001467742022783.jpeg"
+                                width="1600" height="800"                                fetchpriority="high"                                class="img-fluid1 w-100 img-responsive"
+                                alt="National Energy Conservation Awards NECA 2026"
+                            >
+                        </div>
+                    </div>
+
+                
+                    <div class="row g-0 header-carousel-item align-items-center">
+                        <div class="carousel-img wow fadeInLeft" data-wow-delay="0.1s">
+                            <img 
                                 src="WriteReadData/MD32145/0493500902882302.jpg"
-                                width="1800" height="600"                                fetchpriority="high"                                class="img-fluid1 w-100 img-responsive"
+                                width="1800" height="600"                                loading="lazy"                                class="img-fluid1 w-100 img-responsive"
                                 alt="BRICS Sustainable Lifestyle Week"
                             >
                         </div>
@@ -4839,8 +4850,8 @@ document.addEventListener('DOMContentLoaded', function () {
           
 
           <p class="row mt-4 text-white text-end ">
-            <span class="col-md-12 d-block">Visitor No.: 6296618</span>
-            <span class="col-md-12 d-block">Last Updated on: 11-12-2026</span>
+            <span class="col-md-12 d-block">Visitor No.: 6299754</span>
+            <span class="col-md-12 d-block">Last Updated on: 12-12-2026</span>
           </p>
         </div>
     </div>
@@ -5032,7 +5043,44 @@ document.addEventListener('DOMContentLoaded', function () {
 
 
 
-     
+                 <div class="modal fade" id="myModel" tabindex="-1" style="z-index:9999999;" role="dialog" aria-modal="true" aria-labelledby="myModelTitle" hidden>
+        <div class="modal-dialog" style="text-align:center;">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h2 class="modal-title h5 mb-0" id="myModelTitle">National Energy Conservation Awards (NECA) 2026</h2>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+              
+                                              <div><p style="text-align:center;"><span style="text-decoration:underline;"><span style="font-family:verdana, geneva, sans-serif;font-size:14pt;"><strong>Notice</strong></span></span></p>
+<p><span style="font-family:verdana, geneva, sans-serif;font-size:14pt;"><strong>It is to inform you all that National Energy Conservation Awards (NECA) 2026 function shall be held from 3pm on 14th Dec 2026 at Vigyan Bhawan, New Delhi. Accordingly, all are requested to be seated at the venue by 2pm.</strong></span></p>
+<p><a href="https://www.youtube.com/watch?v=pvpWb4mS-rw" target="_blank" rel="noreferrer noopener" title="NECA"><span style="font-family:verdana, geneva, sans-serif;font-size:14pt;"><strong><img fetchpriority="high" title="NECA" src="/WriteReadData/RTF1984/RTF-IMG-5b6f81ee087263fb_1797057790.jpeg" alt="Announcement: National Energy Conservation Awards (NECA) 2026" width="1600" height="800"></strong></span></a></p></div>
+                          </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <script>
+        document.addEventListener("DOMContentLoaded", function(){
+          var el = document.getElementById('myModel');
+          if (!el) { return; }
+          // GIGW: the page must stay readable with stylesheets off. Opening the modal
+          // makes Bootstrap set body{overflow:hidden}; with no CSS the modal is not
+          // positioned and that overflow hides the whole page. Only open the popup when
+          // the site's CSS is actually applied (a styled .modal computes position:fixed).
+          var cssApplied = false;
+          try { cssApplied = window.getComputedStyle(el).position === 'fixed'; } catch (e) {}
+          if (!cssApplied) { return; }   // styles off / not loaded -> keep it out of the page
+          el.removeAttribute('hidden');
+          var modal = new bootstrap.Modal(el);
+          modal.show();
+        });
+      </script>
+
+    
     
   </body>
 </html>

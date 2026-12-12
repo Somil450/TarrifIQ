@@ -1,0 +1,800 @@
+{
+  "ontology_name": "TarrifIQ / TradeLens Trade Compliance Ontology",
+  "version": "2.0.0",
+  "node_classes": [
+    {
+      "name": "Country",
+      "category": "CORE",
+      "required_properties": [
+        "iso2",
+        "name"
+      ],
+      "optional_properties": [
+        "authority"
+      ],
+      "description": "Sovereign trading country (IN, CN, GB, US, etc.)"
+    },
+    {
+      "name": "TradeAgreement",
+      "category": "CORE",
+      "required_properties": [
+        "name",
+        "status"
+      ],
+      "optional_properties": [
+        "short_name",
+        "agreement_type",
+        "entry_into_force"
+      ],
+      "description": "FTA or PTA such as UK_INDIA_CETA or APTA_PSA"
+    },
+    {
+      "name": "TariffRate",
+      "category": "CORE",
+      "required_properties": [
+        "importing_country",
+        "duty_type"
+      ],
+      "optional_properties": [
+        "exporting_country",
+        "mfn_rate",
+        "preferential_rate",
+        "verification_status"
+      ],
+      "description": "Normalized tariff snapshot"
+    },
+    {
+      "name": "CustomsNotification",
+      "category": "CORE",
+      "required_properties": [
+        "number",
+        "title"
+      ],
+      "optional_properties": [
+        "country_code",
+        "effective_from"
+      ],
+      "description": "Official customs notification or Federal Register rule"
+    },
+    {
+      "name": "Product",
+      "category": "CORE",
+      "required_properties": [
+        "name",
+        "hs_code"
+      ],
+      "optional_properties": [
+        "category",
+        "source"
+      ],
+      "description": "Traded manufactured product"
+    },
+    {
+      "name": "BOM",
+      "category": "CORE",
+      "required_properties": [
+        "name",
+        "hs_code"
+      ],
+      "optional_properties": [
+        "currency",
+        "value"
+      ],
+      "description": "Bill of Materials header"
+    },
+    {
+      "name": "Component",
+      "category": "CORE",
+      "required_properties": [
+        "name"
+      ],
+      "optional_properties": [
+        "hs_code",
+        "origin_status",
+        "cost",
+        "mass_g",
+        "currency"
+      ],
+      "description": "BOM component or sub-assembly"
+    },
+    {
+      "name": "Supplier",
+      "category": "CORE",
+      "required_properties": [
+        "name"
+      ],
+      "optional_properties": [
+        "country"
+      ],
+      "description": "Component vendor or manufacturer"
+    },
+    {
+      "name": "ManufacturingProcess",
+      "category": "CORE",
+      "required_properties": [
+        "name"
+      ],
+      "optional_properties": [
+        "location_country",
+        "is_simple_assembly"
+      ],
+      "description": "Manufacturing or substantial transformation step"
+    },
+    {
+      "name": "HSCode",
+      "category": "CORE",
+      "required_properties": [
+        "code"
+      ],
+      "optional_properties": [
+        "description",
+        "hs_version"
+      ],
+      "description": "WCO Harmonized System classification node"
+    },
+    {
+      "name": "RulesOfOrigin",
+      "category": "CORE",
+      "required_properties": [
+        "rule_id",
+        "rule_type"
+      ],
+      "optional_properties": [
+        "hs_prefix",
+        "rvc_threshold",
+        "tariff_shift_level",
+        "legal_text",
+        "verification_status"
+      ],
+      "description": "Product-Specific Rule of Origin"
+    },
+    {
+      "name": "LegalDocument",
+      "category": "CORE",
+      "required_properties": [
+        "title"
+      ],
+      "optional_properties": [
+        "url",
+        "type",
+        "sha256"
+      ],
+      "description": "Official treaty, annex, or regulatory publication"
+    },
+    {
+      "name": "ComplianceAssessment",
+      "category": "CORE",
+      "required_properties": [
+        "outcome",
+        "route",
+        "hs_code"
+      ],
+      "optional_properties": [
+        "agreement_id"
+      ],
+      "description": "Deterministic RoO assessment record"
+    },
+    {
+      "name": "CustomsTerritory",
+      "category": "EXTENDED",
+      "required_properties": [
+        "territory_code",
+        "name"
+      ],
+      "optional_properties": [
+        "country_iso2",
+        "regulatory_regime"
+      ],
+      "description": "Customs territory e.g. GB vs XI Northern Ireland"
+    },
+    {
+      "name": "TradeCorridor",
+      "category": "EXTENDED",
+      "required_properties": [
+        "corridor_id",
+        "exporting_country",
+        "importing_country"
+      ],
+      "optional_properties": [
+        "has_active_fta",
+        "primary_agreement_id"
+      ],
+      "description": "Directional export->import corridor"
+    },
+    {
+      "name": "TradeRestriction",
+      "category": "EXTENDED",
+      "required_properties": [
+        "restriction_id",
+        "restriction_type",
+        "title"
+      ],
+      "optional_properties": [
+        "country",
+        "jurisdiction",
+        "legal_status",
+        "source_url"
+      ],
+      "description": "Regulatory restriction, certification, or quota"
+    },
+    {
+      "name": "Sanction",
+      "category": "EXTENDED",
+      "required_properties": [
+        "entry_id",
+        "list_name",
+        "entity_name"
+      ],
+      "optional_properties": [
+        "program_or_regime",
+        "source_url"
+      ],
+      "description": "Official sanctions list designation"
+    },
+    {
+      "name": "ProhibitedProduct",
+      "category": "EXTENDED",
+      "required_properties": [
+        "restriction_id",
+        "title"
+      ],
+      "optional_properties": [
+        "hs_prefixes",
+        "country"
+      ],
+      "description": "Product subject to verified import/export prohibition"
+    },
+    {
+      "name": "ImportLicence",
+      "category": "EXTENDED",
+      "required_properties": [
+        "licence_name"
+      ],
+      "optional_properties": [
+        "authority",
+        "country"
+      ],
+      "description": "Mandatory import licence, permit, or registration"
+    },
+    {
+      "name": "ExportLicence",
+      "category": "EXTENDED",
+      "required_properties": [
+        "licence_name"
+      ],
+      "optional_properties": [
+        "authority",
+        "country"
+      ],
+      "description": "Mandatory export licence or dual-use authorization"
+    },
+    {
+      "name": "RegulatoryAuthority",
+      "category": "EXTENDED",
+      "required_properties": [
+        "authority_id",
+        "short_name",
+        "country"
+      ],
+      "optional_properties": [
+        "name",
+        "portal_url"
+      ],
+      "description": "Competent customs or regulatory authority"
+    },
+    {
+      "name": "OriginEvidence",
+      "category": "EXTENDED",
+      "required_properties": [
+        "evidence_type",
+        "summary"
+      ],
+      "optional_properties": [
+        "source_table"
+      ],
+      "description": "Linked compliance verification evidence"
+    },
+    {
+      "name": "CertificateOfOrigin",
+      "category": "EXTENDED",
+      "required_properties": [
+        "cert_id",
+        "document_name",
+        "country"
+      ],
+      "optional_properties": [
+        "certificate_type",
+        "issue_date"
+      ],
+      "description": "Origin declaration or Certificate of Origin"
+    },
+    {
+      "name": "LegalClause",
+      "category": "EXTENDED",
+      "required_properties": [
+        "clause_id",
+        "article_reference"
+      ],
+      "optional_properties": [
+        "legal_text",
+        "page_number"
+      ],
+      "description": "Specific treaty article or headnote clause"
+    },
+    {
+      "name": "RegulationVersion",
+      "category": "EXTENDED",
+      "required_properties": [
+        "version_id",
+        "legal_status"
+      ],
+      "optional_properties": [
+        "effective_from",
+        "effective_to"
+      ],
+      "description": "Temporal version of a regulation or HS schedule"
+    },
+    {
+      "name": "AdditionalDuty",
+      "category": "EXTENDED",
+      "required_properties": [
+        "duty_name",
+        "country"
+      ],
+      "optional_properties": [
+        "rate_text",
+        "legal_basis"
+      ],
+      "description": "SWS, AIDC, IGST, Section 301, AD/CVD or safeguard charge"
+    },
+    {
+      "name": "TradeDecision",
+      "category": "EXTENDED",
+      "required_properties": [
+        "decision_id",
+        "final_trade_decision"
+      ],
+      "optional_properties": [
+        "trade_permissibility_status",
+        "fta_qualification_status"
+      ],
+      "description": "Full structured trade feasibility & duty decision"
+    }
+  ],
+  "relationships": [
+    {
+      "rel_type": "EXPORTS_TO",
+      "category": "CORE",
+      "allowed_pairs": [
+        [
+          "Country",
+          "Country"
+        ],
+        [
+          "CustomsTerritory",
+          "CustomsTerritory"
+        ]
+      ],
+      "required_properties": [
+        "route"
+      ],
+      "description": "Directional export corridor"
+    },
+    {
+      "rel_type": "PARTY_TO",
+      "category": "CORE",
+      "allowed_pairs": [
+        [
+          "Country",
+          "TradeAgreement"
+        ],
+        [
+          "CustomsTerritory",
+          "TradeAgreement"
+        ]
+      ],
+      "required_properties": [],
+      "description": "Country is party to FTA/PTA"
+    },
+    {
+      "rel_type": "CONTAINS",
+      "category": "CORE",
+      "allowed_pairs": [
+        [
+          "TradeAgreement",
+          "RulesOfOrigin"
+        ],
+        [
+          "BOM",
+          "Component"
+        ],
+        [
+          "Component",
+          "Component"
+        ],
+        [
+          "LegalDocument",
+          "LegalClause"
+        ]
+      ],
+      "required_properties": [],
+      "description": "Containment / nested hierarchy"
+    },
+    {
+      "rel_type": "APPLIES_TO",
+      "category": "CORE",
+      "allowed_pairs": [
+        [
+          "RulesOfOrigin",
+          "HSCode"
+        ],
+        [
+          "TariffRate",
+          "HSCode"
+        ],
+        [
+          "TariffRate",
+          "Country"
+        ],
+        [
+          "TradeRestriction",
+          "HSCode"
+        ],
+        [
+          "TradeRestriction",
+          "Country"
+        ],
+        [
+          "ProhibitedProduct",
+          "HSCode"
+        ]
+      ],
+      "required_properties": [],
+      "description": "Scope applicability"
+    },
+    {
+      "rel_type": "SUPPORTS",
+      "category": "CORE",
+      "allowed_pairs": [
+        [
+          "LegalDocument",
+          "RulesOfOrigin"
+        ],
+        [
+          "LegalDocument",
+          "TradeRestriction"
+        ],
+        [
+          "LegalClause",
+          "RulesOfOrigin"
+        ],
+        [
+          "OriginEvidence",
+          "ComplianceAssessment"
+        ]
+      ],
+      "required_properties": [],
+      "description": "Legal or documentary support"
+    },
+    {
+      "rel_type": "GOVERNED_BY",
+      "category": "CORE",
+      "allowed_pairs": [
+        [
+          "TariffRate",
+          "TradeAgreement"
+        ],
+        [
+          "TradeCorridor",
+          "TradeAgreement"
+        ],
+        [
+          "CustomsTerritory",
+          "RegulatoryAuthority"
+        ],
+        [
+          "TradeRestriction",
+          "RegulatoryAuthority"
+        ]
+      ],
+      "required_properties": [],
+      "description": "Governing instrument or authority"
+    },
+    {
+      "rel_type": "CLASSIFIED_UNDER",
+      "category": "CORE",
+      "allowed_pairs": [
+        [
+          "Product",
+          "HSCode"
+        ],
+        [
+          "Component",
+          "HSCode"
+        ]
+      ],
+      "required_properties": [],
+      "description": "HS classification mapping"
+    },
+    {
+      "rel_type": "HAS_BOM",
+      "category": "CORE",
+      "allowed_pairs": [
+        [
+          "Product",
+          "BOM"
+        ]
+      ],
+      "required_properties": [],
+      "description": "Product has Bill of Materials"
+    },
+    {
+      "rel_type": "SUPPLIED_BY",
+      "category": "CORE",
+      "allowed_pairs": [
+        [
+          "Component",
+          "Supplier"
+        ]
+      ],
+      "required_properties": [],
+      "description": "Component sourced from supplier"
+    },
+    {
+      "rel_type": "ORIGINATES_IN",
+      "category": "CORE",
+      "allowed_pairs": [
+        [
+          "Component",
+          "Country"
+        ],
+        [
+          "Product",
+          "Country"
+        ]
+      ],
+      "required_properties": [],
+      "description": "Verified legal country of origin"
+    },
+    {
+      "rel_type": "UNDERGOES",
+      "category": "CORE",
+      "allowed_pairs": [
+        [
+          "Component",
+          "ManufacturingProcess"
+        ],
+        [
+          "Product",
+          "ManufacturingProcess"
+        ]
+      ],
+      "required_properties": [],
+      "description": "Undergoes manufacturing process"
+    },
+    {
+      "rel_type": "EVALUATES",
+      "category": "CORE",
+      "allowed_pairs": [
+        [
+          "ComplianceAssessment",
+          "Product"
+        ],
+        [
+          "TradeDecision",
+          "Product"
+        ]
+      ],
+      "required_properties": [],
+      "description": "Assessment evaluates product"
+    },
+    {
+      "rel_type": "APPLIES_RULE",
+      "category": "CORE",
+      "allowed_pairs": [
+        [
+          "ComplianceAssessment",
+          "RulesOfOrigin"
+        ],
+        [
+          "TradeDecision",
+          "RulesOfOrigin"
+        ]
+      ],
+      "required_properties": [],
+      "description": "Assessment applies RoO"
+    },
+    {
+      "rel_type": "RESTRICTED_BY",
+      "category": "EXTENDED",
+      "allowed_pairs": [
+        [
+          "Product",
+          "TradeRestriction"
+        ],
+        [
+          "HSCode",
+          "TradeRestriction"
+        ],
+        [
+          "TradeCorridor",
+          "TradeRestriction"
+        ]
+      ],
+      "required_properties": [],
+      "description": "Subject to regulatory restriction"
+    },
+    {
+      "rel_type": "PROHIBITED_BY",
+      "category": "EXTENDED",
+      "allowed_pairs": [
+        [
+          "Product",
+          "ProhibitedProduct"
+        ],
+        [
+          "HSCode",
+          "ProhibitedProduct"
+        ],
+        [
+          "TradeCorridor",
+          "ProhibitedProduct"
+        ]
+      ],
+      "required_properties": [],
+      "description": "Subject to legal prohibition"
+    },
+    {
+      "rel_type": "REQUIRES_LICENCE",
+      "category": "EXTENDED",
+      "allowed_pairs": [
+        [
+          "TradeRestriction",
+          "ImportLicence"
+        ],
+        [
+          "TradeRestriction",
+          "ExportLicence"
+        ],
+        [
+          "ProhibitedProduct",
+          "ImportLicence"
+        ],
+        [
+          "ProhibitedProduct",
+          "ExportLicence"
+        ],
+        [
+          "HSCode",
+          "ImportLicence"
+        ],
+        [
+          "HSCode",
+          "ExportLicence"
+        ]
+      ],
+      "required_properties": [],
+      "description": "Requires import or export licence/registration"
+    },
+    {
+      "rel_type": "SUBJECT_TO_SANCTION",
+      "category": "EXTENDED",
+      "allowed_pairs": [
+        [
+          "Country",
+          "Sanction"
+        ],
+        [
+          "Supplier",
+          "Sanction"
+        ],
+        [
+          "TradeCorridor",
+          "Sanction"
+        ]
+      ],
+      "required_properties": [],
+      "description": "Subject to official sanctions regime"
+    },
+    {
+      "rel_type": "REQUIRES_DOCUMENT",
+      "category": "EXTENDED",
+      "allowed_pairs": [
+        [
+          "TradeRestriction",
+          "LegalDocument"
+        ],
+        [
+          "RulesOfOrigin",
+          "CertificateOfOrigin"
+        ],
+        [
+          "TradeDecision",
+          "CertificateOfOrigin"
+        ]
+      ],
+      "required_properties": [],
+      "description": "Requires documentary proof"
+    },
+    {
+      "rel_type": "HAS_EVIDENCE",
+      "category": "EXTENDED",
+      "allowed_pairs": [
+        [
+          "BOM",
+          "CertificateOfOrigin"
+        ],
+        [
+          "Component",
+          "CertificateOfOrigin"
+        ],
+        [
+          "ComplianceAssessment",
+          "OriginEvidence"
+        ],
+        [
+          "TradeDecision",
+          "OriginEvidence"
+        ]
+      ],
+      "required_properties": [],
+      "description": "Backed by origin/compliance evidence"
+    },
+    {
+      "rel_type": "SUPERSEDES",
+      "category": "EXTENDED",
+      "allowed_pairs": [
+        [
+          "RegulationVersion",
+          "RegulationVersion"
+        ],
+        [
+          "HSCode",
+          "HSCode"
+        ],
+        [
+          "TariffRate",
+          "TariffRate"
+        ]
+      ],
+      "required_properties": [],
+      "description": "Newer version supersedes prior version"
+    },
+    {
+      "rel_type": "SUBJECT_TO_ADDITIONAL_DUTY",
+      "category": "EXTENDED",
+      "allowed_pairs": [
+        [
+          "HSCode",
+          "AdditionalDuty"
+        ],
+        [
+          "TradeCorridor",
+          "AdditionalDuty"
+        ],
+        [
+          "TariffRate",
+          "AdditionalDuty"
+        ]
+      ],
+      "required_properties": [],
+      "description": "Additional duty, tax, or trade remedy applies"
+    },
+    {
+      "rel_type": "HAS_LEGAL_EXCEPTION",
+      "category": "EXTENDED",
+      "allowed_pairs": [
+        [
+          "RulesOfOrigin",
+          "LegalClause"
+        ],
+        [
+          "TradeRestriction",
+          "LegalClause"
+        ]
+      ],
+      "required_properties": [],
+      "description": "De minimis, exclusion, or legal exception clause"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "cuda_available": false,
+  "missing_packages": [
+    "torch",
+    "transformers",
+    "peft",
+    "trl",
+    "bitsandbytes"
+  ],
+  "dataset_ready": true,
+  "status": "PENDING_EXECUTION_NO_CUDA_GPU_OR_QLORA_DEPS",
+  "modelfile_path": "C:\\Users\\anand\\TarrifIQ\\pc2_ai\\training\\checkpoints\\Modelfile.tarrifiq",
+  "note": "Training skipped cleanly because CUDA GPU or PEFT/TRL/bitsandbytes is unavailable on this host. Zero synthetic metrics recorded."
+}

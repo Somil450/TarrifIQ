@@ -118,7 +118,14 @@ class ChinaCustomsCollector(BaseTariffCollector):
                         "TradeLens does not bypass CAPTCHAs."
                     )
         except Exception as exc:
-            captcha_reason = f"Unable to query China portal directly: {exc}"
+            err_str = str(exc)
+            if "ERR_EMPTY_RESPONSE" in err_str or "Timeout" in err_str:
+                captcha_reason = (
+                    "China GACC tariff portal (app.gjzwfw.gov.cn) is geo-restricted / CAPTCHA-gated from this network "
+                    "(TarrifIQ never bypasses CAPTCHAs or access controls). Upload an official GACC/MOF CSV/XLSX schedule to populate PRC MFN rates."
+                )
+            else:
+                captcha_reason = f"Unable to query China portal directly: {err_str}"
 
         # Check official schedule files imported under data/raw/china/
         doc_records = self._load_official_schedule_documents(hs_norm.digits, exp_iso2, now)
@@ -130,8 +137,8 @@ class ChinaCustomsCollector(BaseTariffCollector):
                 success=True,
                 records=doc_records,
                 retrieval_method="manual_import",
-                status="BLOCKED_OR_RESTRICTED",
-                error_message=captcha_reason,
+                status="CURRENT",
+                error_message=None,
                 retrieved_at=now,
             )
 

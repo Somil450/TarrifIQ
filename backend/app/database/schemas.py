@@ -436,3 +436,81 @@ class DatasetRegistryOut(BaseModel):
     validation_report_json: Dict[str, Any] = Field(default_factory=dict)
 
     model_config = {"from_attributes": True}
+
+
+class SanctionEntryOut(BaseModel):
+    entry_id: str
+    list_name: str
+    country_jurisdiction: str
+    entity_name: str
+    entity_type: Optional[str] = None
+    program_or_regime: Optional[str] = None
+    target_countries: List[str] = Field(default_factory=list)
+    sanctions_imposed: Optional[str] = None
+    remarks: Optional[str] = None
+    source_url: str
+    sha256_hash: Optional[str] = None
+    effective_date: Optional[str] = None
+    verification_status: str
+
+    model_config = {"from_attributes": True}
+
+
+class TradeRestrictionOut(BaseModel):
+    restriction_id: str
+    country: str
+    jurisdiction: Optional[str] = None
+    authority: str
+    restriction_type: str
+    hs_prefixes: List[str] = Field(default_factory=list)
+    partner_countries: List[str] = Field(default_factory=list)
+    title: str
+    description: str
+    required_licences: List[str] = Field(default_factory=list)
+    required_documents: List[str] = Field(default_factory=list)
+    legal_exceptions: Optional[str] = None
+    legal_status: str
+    effective_from: Optional[str] = None
+    effective_to: Optional[str] = None
+    source_url: str
+    source_document: Optional[str] = None
+    verification_status: str
+
+    model_config = {"from_attributes": True}
+
+
+class TradeDecisionRequest(BaseModel):
+    bom_id: Optional[str] = None
+    bom: Optional[BOMCreateIn] = None
+    importing_country: str = Field(..., min_length=2, max_length=3)
+    import_jurisdiction: Optional[str] = None
+    exporting_country: str = Field(..., min_length=2, max_length=3)
+    hs_code: str = Field(..., min_length=4, max_length=12)
+    product_name: Optional[str] = None
+    agreement_id: Optional[str] = None
+    rvc_method_override: Optional[str] = None
+    assessment_date: Optional[str] = None
+    freight_cost: Optional[float] = Field(None, ge=0)
+    insurance_cost: Optional[float] = Field(None, ge=0)
+    entity_names: List[str] = Field(default_factory=list)
+    intended_use: Optional[str] = None
+
+
+class StructuredTradeAssessmentOut(BaseModel):
+    assessment_id: str
+    product: Dict[str, Any]
+    trade_corridor: Dict[str, Any]
+    trade_permissibility: Dict[str, Any]
+    fta_assessment: Dict[str, Any]
+    duty_assessment: Dict[str, Any]
+    final_trade_decision: str
+    required_documents: List[Dict[str, Any]] = Field(default_factory=list)
+    missing_information: List[str] = Field(default_factory=list)
+    alternative_scenarios: List[Dict[str, Any]] = Field(default_factory=list)
+    knowledge_graph_paths: List[str] = Field(default_factory=list)
+    calculation_trace: List[Dict[str, Any]] = Field(default_factory=list)
+    legal_evidence: List[Dict[str, Any]] = Field(default_factory=list)
+    assessment_limitations: List[str] = Field(default_factory=list)
+    legal_disclaimer: str = (
+        "Informational trade decision-support assessment only; does not constitute formal legal, customs broker, or export-control advice."
+    )

@@ -9,21 +9,26 @@ import {
   Database,
   Globe2,
   AlertTriangle,
+  Sparkles,
+  BarChart3,
 } from 'lucide-react'
 import { useAsync } from '../../hooks/useAsync'
-import { api } from '../../services/api'
+import { aiApi, api } from '../../services/api'
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/copilot', label: 'AI Trade Copilot', icon: Sparkles },
   { to: '/tariffs', label: 'Tariff Explorer', icon: Search },
   { to: '/bom', label: 'BOM Analyzer', icon: Layers },
   { to: '/compliance', label: 'FTA & Compliance', icon: ShieldCheck },
   { to: '/graph', label: 'Knowledge Graph', icon: Share2 },
   { to: '/sources', label: 'Data Sources', icon: Database },
+  { to: '/evaluation', label: 'KG Evaluation', icon: BarChart3 },
 ]
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { data: health } = useAsync(() => api.health(), [])
+  const { data: aiHealth } = useAsync(() => aiApi.health(), [])
 
   return (
     <div className="min-h-screen flex bg-[#090e1a] text-slate-100">
@@ -75,6 +80,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <div className="flex items-center justify-between text-slate-400">
               <span>Active Tariffs</span>
               <span className="font-mono text-slate-200">{health?.current_tariff_records ?? '—'}</span>
+            </div>
+            <div className="flex items-center justify-between text-slate-400">
+              <span>Local Qwen AI</span>
+              <span className="font-mono text-cyan-300">{aiHealth?.ollama?.chat_model || 'offline'}</span>
             </div>
           </div>
           <div className="flex items-start gap-2 text-[11px] text-slate-500 leading-relaxed">

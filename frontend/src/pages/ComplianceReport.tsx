@@ -1,18 +1,101 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ShieldCheck,
+  ShieldAlert,
   FileText,
   Download,
   Play,
   ExternalLink,
   AlertTriangle,
   Globe2,
+  Upload,
+  Sparkles,
+  Copy,
+  Check,
+  Bot,
+  RefreshCw,
 } from 'lucide-react'
 import { useAsync } from '../hooks/useAsync'
-import { api } from '../services/api'
+import { aiApi, api } from '../services/api'
 import { COUNTRY_NAMES, StatusBadge, formatTimestamp } from '../components/common/StatusBadge'
-import type { ComplianceAnalysis } from '../types'
+import { MarkdownBlock } from '../components/common/MarkdownBlock'
+import type { AIChatResponse, BOM, ComplianceAnalysis, StructuredTradeAssessment } from '../types'
+
+function buildRagValidationPrompt(
+  td: StructuredTradeAssessment | null,
+  active: ComplianceAnalysis | null,
+  supplyCountry: string,
+  bomObj?: BOM
+): string {
+  const exp = td?.trade_corridor.export_country || active?.exporting_country || 'IN'
+  const imp = td?.trade_corridor.import_country || active?.importing_country || 'GB'
+  const jur = td?.trade_corridor.import_jurisdiction || imp
+  const hs = td?.product.hs_code || active?.hs_code || '850760'
+  const prod = td?.product.name || active?.product_name || bomObj?.product_name || `HS ${hs}`
+  const date = td?.trade_corridor.assessment_date || active?.assessment_date || new Date().toISOString().slice(0, 10)
+
+  const bomOrigins =
+    supplyCountry !== 'AUTO'
+      ? `${COUNTRY_NAMES[supplyCountry] || supplyCountry} (${supplyCountry}) [supply override]`
+      : Array.from(new Set((bomObj?.components || []).map((c) => c.country_of_origin).filter(Boolean))).join(', ') ||
+        'Per BOM components'
+
+  const permStatus = td?.trade_permissibility.status || 'UNKNOWN'
+  const permReason = td?.trade_permissibility.reason || 'Checked against active regulations'
+  const licences =
+    td?.trade_permissibility.required_licences?.map((l) => `${l.licence} (${l.authority || l.country})`).join('; ') ||
+    'None identified in checked scope'
+  const docs =
+    td?.required_documents?.map((d) => `${d.document} (${d.country})`).slice(0, 8).join('; ') ||
+    'Standard Commercial Invoice, Packing List & Transport Document'
+
+  const agName = td?.fta_assessment.agreement || active?.agreement_id || 'No applicable FTA'
+  const ftaStatus = td?.fta_assessment.qualification_status || active?.outcome || 'UNKNOWN'
+  const ruleSummary = td?.fta_assessment.rule_summary || active?.rule_summary || 'See applicable agreement schedule'
+  const rvcPct = td?.fta_assessment.calculated_qvc_percent ?? active?.rvc_result?.calculated_pct
+  const reqPct = td?.fta_assessment.required_qvc_percent ?? active?.rvc_result?.threshold_pct
+
+  const mfn = td?.duty_assessment.mfn_rate_text || active?.tariff_comparison?.mfn_rate_text || 'Not available'
+  const pref = td?.duty_assessment.preferential_rate_text || active?.tariff_comparison?.preferential_rate_text || 'N/A'
+  const landed =
+    td?.duty_assessment.estimated_landed_cost !== null && td?.duty_assessment.estimated_landed_cost !== undefined
+      ? `${td.duty_assessment.estimated_landed_cost} ${td.duty_assessment.currency || ''}`.trim()
+      : 'Not computed'
+
+  const altText =
+    td?.alternative_scenarios && td.alternative_scenarios.length > 0
+      ? td.alternative_scenarios
+          .slice(0, 2)
+          .map((s) => `${s.title || s.action}: ${s.projected_outcome || s.summary}`)
+          .join(' | ')
+      : 'None required or N/A'
+
+  return [
+    `Validate complete cross-border trade compliance, customs duties, Rules of Origin, and required regulatory clearances for:`,
+    `- Product: ${prod} (HS ${hs})`,
+    `- Exporting / Manufacturing Country: ${COUNTRY_NAMES[exp] || exp} (${exp})`,
+    `- Component Supply Origin(s): ${bomOrigins}`,
+    `- Importing / Destination Country: ${COUNTRY_NAMES[imp] || imp} (${imp}${jur !== imp ? `, Territory: ${jur}` : ''})`,
+    `- Assessment Date: ${date}`,
+    ``,
+    `Live API & Deterministic Compliance Findings to Verify:`,
+    `- Final Trade Decision: ${td?.final_trade_decision || active?.outcome || 'PENDING'}`,
+    `- Trade Permissibility: ${permStatus} — ${permReason}`,
+    `- Required Licences / Certifications: ${licences}`,
+    `- Required Customs Documents: ${docs}`,
+    `- FTA & Origin Rule (${agName}): ${ftaStatus} | Rule: ${ruleSummary}${
+      rvcPct !== null && rvcPct !== undefined ? ` | Calculated QVC/MaxNOM: ${rvcPct}% (Threshold: ${reqPct}%)` : ''
+    }`,
+    `- Destination Tariffs & Landed Cost: MFN = ${mfn} | Preferential = ${pref} | Est. Landed Cost = ${landed}`,
+    `- Lawful Alternative Sourcing: ${altText}`,
+    ``,
+    `Validation Tasks for Hybrid RAG + Knowledge Graph:`,
+    `1. Cross-check cited official government regulations, notifications, sanctions, and Product-Specific Rules of Origin in the legal corpus and Knowledge Graph.`,
+    `2. Verify every required import/export licence, conformity certificate (e.g. UKCA/CE/BIS/FCC/UN38.3), and customs document for ${exp} -> ${jur}.`,
+    `3. Confirm whether standard MFN-duty trade remains legally permitted if FTA qualification fails, and validate any minimum lawful sourcing changes needed.`,
+  ].join('\n')
+}
 
 export const ComplianceReport: React.FC = () => {
   const [searchParams] = useSearchParams()
@@ -20,37 +103,75 @@ export const ComplianceReport: React.FC = () => {
   const initialId = searchParams.get('analysisId')
 
   const { data: analyses, reload: reloadAnalyses } = useAsync(() => api.listAnalyses(), [])
-  const { data: boms } = useAsync(() => api.listBoms(), [])
+  const { data: boms, reload: reloadBoms } = useAsync(() => api.listBoms(), [])
   const { data: corridors } = useAsync(() => api.listCorridors(), [])
 
   const [selectedId, setSelectedId] = useState<string>(initialId || '')
   const [active, setActive] = useState<ComplianceAnalysis | null>(null)
+  const [tradeDecision, setTradeDecision] = useState<StructuredTradeAssessment | null>(null)
 
   const [exportingCountry, setExportingCountry] = useState('IN')
+  const [supplyCountry, setSupplyCountry] = useState('AUTO')
   const [importingCountry, setImportingCountry] = useState('GB')
+  const [importJurisdiction, setImportJurisdiction] = useState('GB')
   const [hsCode, setHsCode] = useState('850760')
   const [selectedBomId, setSelectedBomId] = useState('')
   const [rvcMethod, setRvcMethod] = useState('')
   const [assessmentDate, setAssessmentDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [running, setRunning] = useState(false)
+  const [uploadingBom, setUploadingBom] = useState(false)
+  const [uploadMsg, setUploadMsg] = useState<string | null>(null)
   const [errMsg, setErrMsg] = useState<string | null>(null)
   const [showCorridors, setShowCorridors] = useState(false)
+
+  // Prompt-to-RAG validation state
+  const [ragPrompt, setRagPrompt] = useState('')
+  const [ragValidating, setRagValidating] = useState(false)
+  const [ragResult, setRagResult] = useState<AIChatResponse | null>(null)
+  const [ragErr, setRagErr] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  const bomFileRef = useRef<HTMLInputElement>(null)
 
   const { data: agreements } = useAsync(
     () => api.listAgreements(importingCountry, exportingCountry),
     [importingCountry, exportingCountry]
   )
 
+  const sortedBoms = useMemo(() => {
+    return (boms || [])
+      .slice()
+      .sort((a, b) => {
+        const aCosted =
+          Boolean(a.ex_works_price || a.fob_value || a.final_product_value) &&
+          a.components.length > 0 &&
+          a.components.every((c) => c.component_cost !== null && c.component_cost !== undefined && c.origin_status !== 'UNKNOWN')
+        const bCosted =
+          Boolean(b.ex_works_price || b.fob_value || b.final_product_value) &&
+          b.components.length > 0 &&
+          b.components.every((c) => c.component_cost !== null && c.component_cost !== undefined && c.origin_status !== 'UNKNOWN')
+        return (bCosted ? 1 : 0) - (aCosted ? 1 : 0)
+      })
+  }, [boms])
+
   useEffect(() => {
-    if (boms && boms.length > 0 && !selectedBomId) {
+    if (sortedBoms.length > 0 && !selectedBomId) {
       const costedEv =
-        boms.find((b) => b.hs_code === '850760' && b.components.some((c) => c.component_cost !== null && c.component_cost !== undefined)) ||
-        boms.find((b) => b.components.some((c) => c.component_cost !== null && c.component_cost !== undefined)) ||
-        boms.find((b) => b.hs_code === '850760') ||
-        boms[0]
+        sortedBoms.find(
+          (b) =>
+            b.hs_code === '850760' &&
+            !b.product_name.toLowerCase().includes('high imported') &&
+            b.components.some((c) => c.component_cost !== null && c.component_cost !== undefined)
+        ) ||
+        sortedBoms.find(
+          (b) => b.hs_code === '850760' && b.components.some((c) => c.component_cost !== null && c.component_cost !== undefined)
+        ) ||
+        sortedBoms.find((b) => b.components.some((c) => c.component_cost !== null && c.component_cost !== undefined)) ||
+        sortedBoms.find((b) => b.hs_code === '850760') ||
+        sortedBoms[0]
       setSelectedBomId(costedEv.bom_id)
     }
-  }, [boms, selectedBomId])
+  }, [sortedBoms, selectedBomId])
 
   useEffect(() => {
     if (initialId) {
@@ -73,7 +194,9 @@ export const ComplianceReport: React.FC = () => {
     if (!selectedId) return
     api
       .getAnalysis(selectedId)
-      .then((res) => setActive(res))
+      .then((res) => {
+        setActive(res)
+      })
       .catch(() => {})
   }, [selectedId])
 
@@ -85,22 +208,72 @@ export const ComplianceReport: React.FC = () => {
     }
   }
 
-  const handleAnalyze = async () => {
+  const buildSupplyOverrideBom = (): Partial<BOM> | undefined => {
+    if (supplyCountry === 'AUTO' || !selectedBomObj) return undefined
+    const domestic = exportingCountry.toUpperCase()
+    const sup = supplyCountry.toUpperCase()
+    return {
+      product_name: `${selectedBomObj.product_name} [Supply: ${sup}]`,
+      hs_code: hsCode || selectedBomObj.hs_code,
+      ex_works_price: selectedBomObj.ex_works_price ?? undefined,
+      fob_value: selectedBomObj.fob_value ?? undefined,
+      final_product_value: selectedBomObj.final_product_value ?? undefined,
+      currency: selectedBomObj.currency,
+      verification_status: 'WHATIF_SUPPLY_OVERRIDE',
+      components: selectedBomObj.components.map((c) => {
+        const wasOriginating = c.country_of_origin?.toUpperCase() === domestic
+        const targetOrigin = wasOriginating ? domestic : sup
+        return {
+          component_name: c.component_name,
+          hs_code: c.hs_code,
+          supplier_country: targetOrigin,
+          country_of_origin: targetOrigin,
+          component_cost: c.component_cost,
+          currency: c.currency,
+          quantity: c.quantity,
+          unit: c.unit,
+          origin_status: targetOrigin === domestic ? 'ORIGINATING' : 'NON_ORIGINATING',
+        }
+      }),
+    }
+  }
+
+  const executeEvaluation = async (overrideBomId?: string, overrideHs?: string) => {
     setRunning(true)
     setErrMsg(null)
+    setRagResult(null)
+    const activeBomId = overrideBomId ?? selectedBomId
+    const activeHs = overrideHs ?? hsCode
+    const activeJur = importingCountry === 'GB' ? importJurisdiction : importingCountry
+    const overrideBomPayload = overrideBomId ? undefined : buildSupplyOverrideBom()
     try {
-      const res = await api.analyzeCompliance({
-        bom_id: selectedBomId || undefined,
-        importing_country: importingCountry,
-        exporting_country: exportingCountry,
-        hs_code: hsCode,
-        agreement_id: agreements && agreements.length > 0 ? agreements[0].agreement_id : undefined,
-        rvc_method_override: rvcMethod || undefined,
-        assessment_date: assessmentDate || undefined,
-      })
+      const [compRes, tdRes] = await Promise.all([
+        api.analyzeCompliance({
+          bom_id: overrideBomPayload ? undefined : activeBomId || undefined,
+          bom: overrideBomPayload,
+          importing_country: importingCountry,
+          exporting_country: exportingCountry,
+          hs_code: activeHs,
+          agreement_id: agreements && agreements.length > 0 ? agreements[0].agreement_id : undefined,
+          rvc_method_override: rvcMethod || undefined,
+          assessment_date: assessmentDate || undefined,
+        }),
+        api.tradeDecision({
+          bom_id: overrideBomPayload ? undefined : activeBomId || undefined,
+          bom: overrideBomPayload,
+          importing_country: importingCountry,
+          import_jurisdiction: activeJur,
+          exporting_country: exportingCountry,
+          hs_code: activeHs,
+          assessment_date: assessmentDate || undefined,
+        }),
+      ])
       await reloadAnalyses()
-      setSelectedId(res.analysis_id)
-      setActive(res)
+      setSelectedId(compRes.analysis_id)
+      setActive(compRes)
+      setTradeDecision(tdRes)
+      const bomForPrompt = boms?.find((b) => b.bom_id === activeBomId) || selectedBomObj
+      setRagPrompt(buildRagValidationPrompt(tdRes, compRes, supplyCountry, bomForPrompt))
     } catch (err) {
       setErrMsg(err instanceof Error ? err.message : 'Compliance check failed')
     } finally {
@@ -108,13 +281,111 @@ export const ComplianceReport: React.FC = () => {
     }
   }
 
-  const downloadJsonReport = () => {
-    if (!active) return
-    const blob = new Blob([JSON.stringify(active, null, 2)], { type: 'application/json' })
+  const handleAnalyze = () => void executeEvaluation()
+
+  const handleBomUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploadingBom(true)
+    setUploadMsg(null)
+    setErrMsg(null)
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      fd.append('product_name', file.name.replace(/\.[^.]+$/, ''))
+      fd.append('hs_code', hsCode || '850760')
+      const created = await api.uploadBom(fd)
+      await reloadBoms()
+      setSelectedBomId(created.bom_id)
+      setHsCode(created.hs_code)
+      setUploadMsg(`Uploaded BOM: ${created.product_name} (HS ${created.hs_code}) — running live country APIs...`)
+      await executeEvaluation(created.bom_id, created.hs_code)
+    } catch (err) {
+      setErrMsg(`BOM upload failed: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      setUploadingBom(false)
+      e.target.value = ''
+    }
+  }
+
+  const downloadSampleBomCsv = () => {
+    const csvContent = [
+      'component_name,hs_code,supplier_country,country_of_origin,component_cost,currency,quantity,unit,manufacturing_process,origin_status,evidence_reference',
+      'Lithium-Ion Cells (NMC 21700),850760,CN,CN,40000,INR,100,cells,Cell manufacturing and electrolyte filling,NON_ORIGINATING,Supplier Commercial Invoice CN-2026',
+      'Battery Management PCB (BMS),853400,JP,JP,10000,INR,1,unit,PCB fabrication and SMT assembly,NON_ORIGINATING,Supplier Datasheet & CoO JP',
+      'Extruded Aluminum Enclosure,761699,IN,IN,15000,INR,1,unit,Aluminum stamping and CNC thermal machining,ORIGINATING,Indian Mill Certificate IN-ALU',
+      'Pack Welding BMS Integration & Testing,850760,IN,IN,20000,INR,1,pack,Laser busbar welding firmware calibration and UN38.3 QC,ORIGINATING,Indian Assembly Work Order WO-8507',
+    ].join('\n')
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `tradelens-compliance-${active.hs_code}-${active.analysis_id.slice(0, 8)}.json`
+    a.download = 'sample_ev_battery_bom_850760.csv'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const handleValidateWithRag = async () => {
+    if (!ragPrompt.trim() || ragValidating) return
+    setRagValidating(true)
+    setRagErr(null)
+    try {
+      const res = await aiApi.chat({
+        message: ragPrompt,
+        use_kg: true,
+        context: {
+          exporting_country: exportingCountry,
+          importing_country: importingCountry,
+          import_jurisdiction: importingCountry === 'GB' ? importJurisdiction : importingCountry,
+          hs_code: hsCode,
+          bom_id: selectedBomId || undefined,
+          assessment_date: assessmentDate || undefined,
+        },
+      })
+      setRagResult(res)
+      if (res.trade_decision) {
+        setTradeDecision(res.trade_decision)
+      }
+    } catch (err) {
+      setRagErr(err instanceof Error ? err.message : 'RAG validation request failed')
+    } finally {
+      setRagValidating(false)
+    }
+  }
+
+  const handleCopyPrompt = async () => {
+    if (!ragPrompt) return
+    try {
+      await navigator.clipboard.writeText(ragPrompt)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // Clipboard fallback ignored
+    }
+  }
+
+  const handleOpenInCopilot = () => {
+    const qs = new URLSearchParams({
+      prompt: ragPrompt,
+      exp: exportingCountry,
+      imp: importingCountry,
+      jur: importingCountry === 'GB' ? importJurisdiction : importingCountry,
+      hs: hsCode,
+    })
+    if (selectedBomId) qs.set('bom', selectedBomId)
+    navigate(`/copilot?${qs.toString()}`)
+  }
+
+  const downloadJsonReport = () => {
+    const payload = tradeDecision || active
+    if (!payload) return
+    const id = tradeDecision ? tradeDecision.assessment_id : active!.analysis_id
+    const code = tradeDecision ? tradeDecision.product.hs_code : active!.hs_code
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `tarrifiq-assessment-${code}-${id.slice(0, 8)}.json`
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -124,10 +395,10 @@ export const ComplianceReport: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-slate-100 tracking-tight">
-            FTA Compliance Analyzer & Legal Report
+            Trade Corridor API Runner, Compliance Analyzer &amp; RAG Validator
           </h1>
           <p className="text-sm text-slate-400 mt-1">
-            Evaluates all 12 trade corridors: returns ELIGIBLE, NOT_ELIGIBLE, NO_APPLICABLE_FTA, INSUFFICIENT_DATA, or REQUIRES_HUMAN_REVIEW.
+            Select manufacturing country, component supply origin, and destination country, upload a BOM, run live government APIs, and generate a structured RAG verification prompt.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -138,14 +409,25 @@ export const ComplianceReport: React.FC = () => {
             <Globe2 className="w-4 h-4" />
             <span>12-Corridor Matrix</span>
           </button>
-          {active && (
+          {(tradeDecision || active) && (
             <button
               onClick={downloadJsonReport}
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200"
             >
               <Download className="w-4 h-4 text-cyan-400" />
-              Export Report (JSON)
+              Export JSON
             </button>
+          )}
+          {tradeDecision && (
+            <a
+              href={api.downloadAssessmentPdfUrl(tradeDecision.assessment_id)}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-teal-300"
+            >
+              <Download className="w-4 h-4" />
+              Export PDF
+            </a>
           )}
         </div>
       </div>
@@ -154,7 +436,7 @@ export const ComplianceReport: React.FC = () => {
       {showCorridors && corridors && (
         <div className="rounded-xl bg-[#0f172a] border border-slate-700 p-5 space-y-3">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-            12 Directional Trade Corridors — Agreement & Baseline Treatment
+            12 Directional Trade Corridors — Agreement &amp; Baseline Treatment
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
             {corridors.map((c) => (
@@ -163,6 +445,7 @@ export const ComplianceReport: React.FC = () => {
                 onClick={() => {
                   setExportingCountry(c.exporting_country)
                   setImportingCountry(c.importing_country)
+                  setImportJurisdiction(c.importing_country)
                 }}
                 className="text-left rounded-lg bg-slate-900 hover:bg-slate-800/80 border border-slate-800 hover:border-cyan-500/40 p-3 space-y-1 transition-colors"
               >
@@ -182,15 +465,17 @@ export const ComplianceReport: React.FC = () => {
         </div>
       )}
 
-      {/* Input Section */}
+      {/* Supply-Chain, Corridor & BOM Input Section */}
       <div className="rounded-xl bg-[#0f172a] border border-slate-800/90 p-5 space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-7 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-8 gap-3">
           <div>
-            <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Exporting Country</label>
+            <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
+              1. Export / Mfg Country
+            </label>
             <select
               value={exportingCountry}
               onChange={(e) => setExportingCountry(e.target.value)}
-              className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-slate-100"
+              className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-2 text-xs text-slate-100"
             >
               <option value="IN">India (IN)</option>
               <option value="GB">United Kingdom (GB)</option>
@@ -199,11 +484,32 @@ export const ComplianceReport: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Importing Country</label>
+            <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
+              2. Supply Origin Country
+            </label>
+            <select
+              value={supplyCountry}
+              onChange={(e) => setSupplyCountry(e.target.value)}
+              className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-2 text-xs text-slate-100"
+            >
+              <option value="AUTO">Per Uploaded / Selected BOM</option>
+              <option value="CN">China (CN)</option>
+              <option value="IN">India (IN)</option>
+              <option value="US">United States (US)</option>
+              <option value="GB">United Kingdom (GB)</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
+              3. Import Destination
+            </label>
             <select
               value={importingCountry}
-              onChange={(e) => setImportingCountry(e.target.value)}
-              className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-slate-100"
+              onChange={(e) => {
+                setImportingCountry(e.target.value)
+                setImportJurisdiction(e.target.value)
+              }}
+              className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-2 text-xs text-slate-100"
             >
               <option value="GB">United Kingdom (GB)</option>
               <option value="IN">India (IN)</option>
@@ -211,25 +517,42 @@ export const ComplianceReport: React.FC = () => {
               <option value="CN">China (CN)</option>
             </select>
           </div>
+          {importingCountry === 'GB' && (
+            <div>
+              <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
+                UK Territory
+              </label>
+              <select
+                value={importJurisdiction}
+                onChange={(e) => setImportJurisdiction(e.target.value)}
+                className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-2 text-xs text-slate-100"
+              >
+                <option value="GB">Great Britain (GB)</option>
+                <option value="XI">Northern Ireland (XI)</option>
+              </select>
+            </div>
+          )}
           <div>
-            <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Product / HS Code</label>
+            <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
+              Product / HS Code
+            </label>
             <input
               value={hsCode}
               onChange={(e) => setHsCode(e.target.value)}
-              className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono text-cyan-300"
+              className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-mono text-cyan-300"
             />
           </div>
-          <div className="md:col-span-2">
+          <div className={importingCountry === 'GB' ? 'md:col-span-2' : 'md:col-span-3'}>
             <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
-              BOM Selector ({boms?.length || 0} products)
+              BOM Selector ({sortedBoms.length} products)
             </label>
             <select
               value={selectedBomId}
               onChange={(e) => handleBomSelect(e.target.value)}
-              className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-slate-100"
+              className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-2 text-xs text-slate-100"
             >
-              <option value="">No BOM (Rule Lookup Only)</option>
-              {(boms || []).map((b) => {
+              <option value="">Auto-resolve Costed BOM</option>
+              {sortedBoms.map((b) => {
                 const isCosted =
                   Boolean(b.ex_works_price || b.fob_value || b.final_product_value) &&
                   b.components.length > 0 &&
@@ -243,27 +566,28 @@ export const ComplianceReport: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">RVC Formula</label>
-            <select
-              value={rvcMethod}
-              onChange={(e) => setRvcMethod(e.target.value)}
-              className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-slate-100"
-            >
-              <option value="">Rule Default</option>
-              <option value="BUILD_DOWN">Build-Down</option>
-              <option value="BUILD_UP">Build-Up</option>
-              <option value="NET_COST">Net Cost</option>
-              <option value="MAX_NOM">MaxNOM</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Assessment Date</label>
-            <input
-              type="date"
-              value={assessmentDate}
-              onChange={(e) => setAssessmentDate(e.target.value)}
-              className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-2 text-xs font-mono text-slate-100"
-            />
+            <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
+              RVC &amp; Date
+            </label>
+            <div className="flex gap-1.5">
+              <select
+                value={rvcMethod}
+                onChange={(e) => setRvcMethod(e.target.value)}
+                className="w-1/2 rounded-lg bg-slate-900 border border-slate-700 px-1.5 py-2 text-[11px] text-slate-100"
+              >
+                <option value="">Default</option>
+                <option value="BUILD_DOWN">Build-Down</option>
+                <option value="BUILD_UP">Build-Up</option>
+                <option value="NET_COST">Net Cost</option>
+                <option value="MAX_NOM">MaxNOM</option>
+              </select>
+              <input
+                type="date"
+                value={assessmentDate}
+                onChange={(e) => setAssessmentDate(e.target.value)}
+                className="w-1/2 rounded-lg bg-slate-900 border border-slate-700 px-1.5 py-2 text-[11px] font-mono text-slate-100"
+              />
+            </div>
           </div>
         </div>
 
@@ -281,16 +605,38 @@ export const ComplianceReport: React.FC = () => {
           </div>
         )}
 
-        {/* BOM Quick Controls + Evaluate CTA */}
+        {/* Inline BOM Upload + Evaluate Corridor & Generate RAG Prompt */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-800/80 text-xs">
           <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={bomFileRef}
+              type="file"
+              accept=".csv,.xlsx,.xls"
+              onChange={(e) => void handleBomUpload(e)}
+              className="hidden"
+            />
+            <button
+              onClick={() => bomFileRef.current?.click()}
+              disabled={uploadingBom}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-200 font-medium"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>{uploadingBom ? 'Uploading BOM...' : 'Upload BOM (CSV / XLSX)'}</span>
+            </button>
+            <button
+              onClick={downloadSampleBomCsv}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-teal-300"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Sample BOM CSV</span>
+            </button>
             <button
               onClick={() => navigate('/bom')}
-              className="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200"
+              className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300"
             >
-              Upload / Create / Manage BOMs
+              Manage BOMs
             </button>
-            <span className="text-slate-400 ml-2">
+            <span className="text-slate-400 ml-1">
               Agreement:{' '}
               {agreements && agreements.length > 0 ? (
                 <span className="text-teal-300 font-medium">
@@ -315,18 +661,196 @@ export const ComplianceReport: React.FC = () => {
               ))}
             </select>
             <button
-              onClick={() => void handleAnalyze()}
+              onClick={handleAnalyze}
               disabled={running}
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-semibold text-sm transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-slate-950 font-semibold text-sm transition-colors"
             >
               <Play className="w-4 h-4" />
-              <span>{running ? 'Evaluating...' : 'Evaluate FTA'}</span>
+              <span>{running ? 'Running Country APIs...' : 'Run Country APIs & Build RAG Prompt'}</span>
             </button>
           </div>
         </div>
 
+        {uploadMsg && <div className="text-xs text-teal-300">{uploadMsg}</div>}
         {errMsg && <div className="text-xs text-rose-300">{errMsg}</div>}
       </div>
+
+      {/* Generated Prompt-to-RAG Validation Studio */}
+      {ragPrompt && (
+        <div className="rounded-xl bg-gradient-to-br from-[#0f172a] via-[#0f172a] to-cyan-950/30 border border-cyan-500/40 p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cyan-300">
+                <Sparkles className="w-4 h-4" />
+                <span>Generated Structured Prompt for Hybrid RAG &amp; Qwen Validation</span>
+              </div>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Synthesized directly from selected corridor countries, supply origin, uploaded/selected BOM, destination API tariffs, and compliance rules. Edit if needed and validate directly against the legal corpus + Knowledge Graph.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => void handleCopyPrompt()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200"
+              >
+                {copied ? <Check className="w-3.5 h-3.5 text-teal-400" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copied ? 'Copied!' : 'Copy Prompt'}</span>
+              </button>
+              <button
+                onClick={handleOpenInCopilot}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-cyan-300"
+              >
+                <Bot className="w-3.5 h-3.5" />
+                <span>Open in AI Copilot &rarr;</span>
+              </button>
+              <button
+                onClick={() => void handleValidateWithRag()}
+                disabled={ragValidating}
+                className="inline-flex items-center gap-2 px-4 py-1.5 rounded-lg bg-teal-500 hover:bg-teal-400 disabled:opacity-50 text-slate-950 font-semibold text-xs transition-colors"
+              >
+                {ragValidating ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5" />
+                )}
+                <span>{ragValidating ? 'Validating with Hybrid RAG...' : 'Validate Live with Hybrid RAG + Qwen AI'}</span>
+              </button>
+            </div>
+          </div>
+
+          <textarea
+            value={ragPrompt}
+            onChange={(e) => setRagPrompt(e.target.value)}
+            rows={10}
+            className="w-full rounded-lg bg-slate-950/90 border border-slate-700/80 p-3.5 text-xs font-mono text-slate-100 leading-relaxed focus:outline-none focus:border-cyan-500"
+          />
+
+          {ragErr && <div className="text-xs text-rose-300">{ragErr}</div>}
+
+          {ragResult && (
+            <div className="rounded-xl bg-slate-950/80 border border-teal-500/35 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-teal-300">
+                  <Bot className="w-4 h-4" />
+                  <span>
+                    Hybrid RAG + Knowledge Graph Validation Result ({ragResult.model_used || 'Qwen'})
+                  </span>
+                </div>
+                {ragResult.trade_decision && (
+                  <StatusBadge value={ragResult.trade_decision.final_trade_decision} />
+                )}
+              </div>
+
+              <MarkdownBlock content={ragResult.answer} />
+
+              {ragResult.rag_citations && ragResult.rag_citations.length > 0 && (
+                <div className="pt-2 border-t border-slate-800 space-y-1.5">
+                  <div className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+                    Verified Legal Evidence Chunks Retrieved ({ragResult.rag_citations.length})
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {ragResult.rag_citations.slice(0, 4).map((c, idx) => (
+                      <div key={idx} className="rounded bg-slate-900 border border-slate-800 p-2 text-[11px] text-slate-300">
+                        <div className="flex items-center justify-between text-cyan-300 font-medium">
+                          <span>
+                            {c.document_id || 'Official Legal Document'}
+                            {c.page_number ? ` (p. ${c.page_number})` : ''}
+                          </span>
+                          <span className="font-mono text-slate-500">
+                            score {Number(c.rerank_score || 0).toFixed(3)}
+                          </span>
+                        </div>
+                        <div className="text-slate-400 mt-0.5 truncate">
+                          {c.article ? `Article ${c.article} · ` : ''}
+                          {c.source_url || 'Verified corpus document'}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Full Trade Feasibility, Required Documents & Landed Cost Summary (from Trade Decision API) */}
+      {tradeDecision && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="rounded-xl bg-[#0f172a] border border-slate-800/90 p-4 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase text-slate-400 flex items-center gap-1.5">
+                <ShieldAlert className="w-4 h-4 text-amber-400" /> Trade Permissibility
+              </span>
+              <StatusBadge value={tradeDecision.trade_permissibility.status} />
+            </div>
+            <div className="text-sm font-semibold text-slate-100">
+              {tradeDecision.final_trade_decision.replace(/_/g, ' ')}
+            </div>
+            <p className="text-xs text-slate-300">{tradeDecision.trade_permissibility.reason}</p>
+            {tradeDecision.trade_permissibility.required_licences?.length > 0 && (
+              <div className="pt-2 border-t border-slate-800 space-y-1 text-[11px] text-amber-200">
+                <div className="uppercase text-slate-400">Required Licences &amp; Conformity:</div>
+                {tradeDecision.trade_permissibility.required_licences.map((l, i) => (
+                  <div key={i}>• {l.licence} ({l.authority || l.country})</div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-xl bg-[#0f172a] border border-slate-800/90 p-4 space-y-2">
+            <div className="text-xs font-semibold uppercase text-slate-400">
+              Estimated Duties &amp; Landed Cost
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="rounded bg-slate-900 p-2.5 border border-slate-800">
+                <div className="text-slate-400 text-[11px]">Standard MFN</div>
+                <div className="font-mono font-semibold text-slate-100">
+                  {tradeDecision.duty_assessment.mfn_rate_text || 'Unavailable'}
+                </div>
+              </div>
+              <div className="rounded bg-slate-900 p-2.5 border border-slate-800">
+                <div className="text-slate-400 text-[11px]">Est. Landed Cost</div>
+                <div className="font-mono font-semibold text-cyan-300">
+                  {tradeDecision.duty_assessment.estimated_landed_cost !== null &&
+                  tradeDecision.duty_assessment.estimated_landed_cost !== undefined
+                    ? `${tradeDecision.duty_assessment.estimated_landed_cost} ${tradeDecision.duty_assessment.currency || ''}`
+                    : 'Unavailable'}
+                </div>
+              </div>
+            </div>
+            {tradeDecision.duty_assessment.additional_duties?.length > 0 && (
+              <div className="text-[11px] text-slate-300 space-y-0.5 pt-1">
+                {tradeDecision.duty_assessment.additional_duties.slice(0, 3).map((d, i) => (
+                  <div key={i}>• {d.name}: {d.rate_text}</div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-xl bg-[#0f172a] border border-slate-800/90 p-4 space-y-2">
+            <div className="text-xs font-semibold uppercase text-slate-400">
+              Required Customs Documents &amp; Graph Paths ({tradeDecision.knowledge_graph_paths.length})
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(tradeDecision.required_documents || []).slice(0, 8).map((doc, i) => (
+                <span
+                  key={i}
+                  className="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] text-slate-200"
+                >
+                  {doc.document} ({doc.country})
+                </span>
+              ))}
+            </div>
+            {tradeDecision.alternative_scenarios?.length > 0 && (
+              <div className="pt-2 border-t border-slate-800 text-[11px] text-teal-300">
+                Alt Sourcing: {tradeDecision.alternative_scenarios[0].title || tradeDecision.alternative_scenarios[0].action} —{' '}
+                {tradeDecision.alternative_scenarios[0].projected_outcome || tradeDecision.alternative_scenarios[0].summary}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Detailed Traceable Report */}
       {active && (
@@ -374,7 +898,7 @@ export const ComplianceReport: React.FC = () => {
                   )}
                 </div>
                 <p className="text-[11px] text-amber-200/80">
-                  TradeLens strictly withholds fabricated commercial values on empirical research BOMs (such as Figshare disassembly datasets that measure physical mass only). Supply commercial costs, Ex-Works/FOB price, and verified Countries of Origin in BOM Analyzer to calculate deterministic RVC and Tariff Shift.
+                  TradeLens strictly withholds fabricated commercial values on empirical research BOMs. Supply commercial costs, Ex-Works/FOB price, and verified Countries of Origin in BOM Analyzer or upload a costed BOM above.
                 </p>
                 <ul className="list-disc list-inside space-y-0.5">
                   {active.missing_information.map((m, i) => (
@@ -389,7 +913,7 @@ export const ComplianceReport: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="rounded-xl bg-[#0f172a] border border-slate-800/90 p-5 space-y-3">
               <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
-                Destination Import Tariff & Origin Export Treatment
+                Destination Import Tariff &amp; Origin Export Treatment
               </h3>
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div className="rounded-lg bg-slate-900 border border-slate-800 p-3.5">

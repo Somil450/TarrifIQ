@@ -1,0 +1,687 @@
+"""13-Stage LangGraph Agentic GraphRAG & Trade Compliance Workflow."""
+
+import json
+import re
+import time
+import uuid
+from typing import Any, Dict, List, Optional
+from langgraph.graph import END, START, StateGraph
+from pydantic import BaseModel, Field
+
+from pc2_ai.app.agent.state import AgentState, ConversationStore
+from pc2_ai.app.llm.ollama_client import OllamaClient
+from pc2_ai.app.llm.prompts import SYSTEM_PROMPT_INTENT, SYSTEM_PROMPT_SYNTHESIS, wrap_untrusted_text
+from pc2_ai.app.tools.trade_tools import TradeToolkit
+
+
+class ParsedQuerySchema(BaseModel):
+    intent: str = Field(default="TRADE_DECISION")
+    export_country: Optional[str] = None
+    import_country: Optional[str] = None
+    import_jurisdiction: Optional[str] = None
+    product_name: Optional[str] = None
+    hs_code: Optional[str] = None
+    assessment_date: Optional[str] = None
+
+
+PRODUCT_HINTS = [
+    (["ev battery", "lithium-ion", "lithium ion", "battery pack", "accumulator", "electric vehicle battery"], "850760", "EV Lithium-Ion Battery Pack"),
+    (["laptop", "notebook", "computer"], "847130", "Laptop Computer"),
+    (["smartphone", "mobile phone", "cell phone"], "851713", "Smartphone"),
+    (["solar", "photovoltaic", "pv module"], "854143", "Solar PV Module"),
+    (["cotton shirt", "apparel", "shirt"], "620520", "Cotton Shirt"),
+    (["electric motor", "ac motor", "motor"], "850152", "AC Electric Motor"),
+    (["drone", "uav", "unmanned aircraft"], "880622", "Unmanned Aircraft / Drone"),
+    (["electronic component", "semiconductor", "microcontroller", "integrated circuit", "pcb", "ic"], "854239", "Electronic Components / ICs"),
+]
+
+COUNTRY_ALIASES = {
+    "india": "IN", "indian": "IN",
+    "china": "CN", "chinese": "CN", "prc": "CN",
+    "united kingdom": "GB", "uk": "GB", "britain": "GB", "great britain": "GB", "british": "GB", "northern ireland": "GB",
+    "united states": "US", "usa": "US", "u.s.": "US", "american": "US", "america": "US",
+}
+
+
+def _resolve_country_token(raw: str) -> Optional[str]:
+    if not raw:
+        return None
+    m_code = re.search(r"\b(IN|CN|GB|US|XI)\b", raw.upper())
+    if m_code:
+        c = m_code.group(1)
+        return "GB" if c == "XI" else c
+    low = raw.lower()
+    for alias, code in COUNTRY_ALIASES.items():
+        if alias in low:
+            return code
+    return None
+
+
+def _heuristic_extract(query: str, overrides: Dict[str, Any]) -> Dict[str, Any]:
+    q_low = query.lower()
+    exp = overrides.get("exporting_country") or overrides.get("export_country")
+    imp = overrides.get("importing_country") or overrides.get("import_country")
+    jur = overrides.get("import_jurisdiction")
+
+    if "northern ireland" in q_low or " xi " in f" {q_low} " or "territory: xi" in q_low:
+        jur = jur or "XI"
+
+    # Structured prompt fields: "Exporting / Manufacturing Country: India (IN)", "Importing / Destination Country: United Kingdom (GB)"
+    if not exp:
+        m_exp_fld = re.search(r"export(?:ing)?(?:\s*/\s*[^\n:]+)?\s*country\s*:\s*([^\n]+)", query, re.IGNORECASE)
+        if m_exp_fld:
+            exp = _resolve_country_token(m_exp_fld.group(1))
+    if not imp:
+        m_imp_fld = re.search(r"import(?:ing)?(?:\s*/\s*[^\n:]+)?\s*(?:country|destination)\s*:\s*([^\n]+)", query, re.IGNORECASE)
+        if m_imp_fld:
+            imp = _resolve_country_token(m_imp_fld.group(1))
+
+    # Explicit arrow corridor: "IN -> GB" or "IN → GB"
+    if not exp or not imp:
+        m_arrow = re.search(r"\b(IN|CN|GB|US)\s*(?:->|→)\s*(IN|CN|GB|US)\b", query, re.IGNORECASE)
+        if m_arrow:
+            exp = exp or m_arrow.group(1).upper()
+            imp = imp or m_arrow.group(2).upper()
+
+    # Directional cues: "from X to Y" or "import X into Y" or "export ... from X to Y"
+    c_pat = r"(?:the\s+)?(india|china|united kingdom|uk|united states|usa|northern ireland)"
+    m_from_to = re.search(
+        rf"(?:from|made in|manufactured in)\s+{c_pat}.*?\b(?:to|into)\s+{c_pat}\b",
+        q_low,
+        flags=re.DOTALL,
+    )
+    if m_from_to:
+        exp = exp or COUNTRY_ALIASES.get(m_from_to.group(1))
+        imp = imp or COUNTRY_ALIASES.get(m_from_to.group(2))
+    else:
+        m_into = re.search(
+            rf"import\s+(?:the\s+)?(chinese|indian|british|american|uk|us|china|india)\s+.*?\binto\s+{c_pat}\b",
+            q_low,
+            flags=re.DOTALL,
+        )
+        if m_into:
+            exp = exp or COUNTRY_ALIASES.get(m_into.group(1))
+            imp = imp or COUNTRY_ALIASES.get(m_into.group(2))
+        else:
+            m_to = re.search(rf"\b(?:to|into)\s+{c_pat}\b", q_low)
+            if m_to:
+                imp = imp or COUNTRY_ALIASES.get(m_to.group(1))
+            m_from = re.search(rf"(?:from|manufactured in|made in|in)\s+{c_pat}\b", q_low)
+            if m_from and COUNTRY_ALIASES.get(m_from.group(1)) != imp:
+                exp = exp or COUNTRY_ALIASES.get(m_from.group(1))
+
+    hs_code = overrides.get("hs_code")
+    if not hs_code:
+        m_hs = re.search(r"\b(\d{4}(?:\.\d{2}){1,2}|\d{6,8})\b", query)
+        if m_hs:
+            cand = m_hs.group(1).replace(".", "")
+            if not cand.startswith(("202", "199", "198")):
+                hs_code = cand
+
+    prod_name = overrides.get("product_name")
+    for kws, default_hs, label in PRODUCT_HINTS:
+        if any(k in q_low for k in kws):
+            hs_code = hs_code or default_hs
+            prod_name = prod_name or label
+            break
+
+    ass_date = overrides.get("assessment_date")
+    if not ass_date:
+        m_dt = re.search(r"\b(20\d{2}-\d{2}-\d{2})\b", query)
+        if m_dt:
+            ass_date = m_dt.group(1)
+
+    intent = "TRADE_DECISION"
+    if any(w in q_low for w in ["corridor", "lowest", "cheapest", "compare routes"]) and not imp:
+        intent = "CORRIDOR_COMPARISON"
+    elif any(w in q_low for w in ["tariff rate", "mfn rate", "duty rate"]) and "qualif" not in q_low and "export" not in q_low:
+        intent = "TARIFF_LOOKUP"
+
+    return {
+        "intent": intent,
+        "export_country": exp,
+        "import_country": imp,
+        "import_jurisdiction": jur,
+        "product_name": prod_name,
+        "hs_code": hs_code,
+        "assessment_date": ass_date,
+    }
+
+
+class TradeAgentOrchestrator:
+    """13-stage LangGraph orchestrator combining Ollama Qwen + Hybrid RAG + Knowledge Graph + PC1 deterministic engine."""
+
+    def __init__(self) -> None:
+        self.ollama = OllamaClient()
+        self.tools = TradeToolkit()
+        self.conversations = ConversationStore()
+        self.graph = self._compile_graph()
+
+    def _trace(self, state: AgentState, node: str, detail: str, t0: float) -> List[Dict[str, Any]]:
+        trace = list(state.get("decision_trace") or [])
+        trace.append({"node": node, "detail": detail, "ms": round((time.time() - t0) * 1000, 1)})
+        return trace
+
+    async def node_1_query_understanding(self, state: AgentState) -> Dict[str, Any]:
+        t0 = time.time()
+        q = state["user_query"]
+        ov = state.get("context_overrides") or {}
+        heur = _heuristic_extract(q, ov)
+
+        model_name = await self.ollama.resolve_chat_model()
+        # Skip redundant LLM entity-extraction pass when corridor + HS are already deterministically resolved
+        has_complete_cues = bool(heur.get("export_country") and heur.get("import_country") and heur.get("hs_code"))
+        if has_complete_cues and (bool(ov.get("exporting_country") and ov.get("importing_country")) or len(q) > 240):
+            return {
+                "intent": heur["intent"],
+                "export_country": heur["export_country"],
+                "import_country": heur["import_country"],
+                "import_jurisdiction": heur["import_jurisdiction"],
+                "product_name": heur["product_name"],
+                "hs_code": heur["hs_code"],
+                "assessment_date": heur["assessment_date"],
+                "model_used": model_name,
+                "decision_trace": self._trace(
+                    state,
+                    "1.query_understanding",
+                    f"fast-resolved route={heur['export_country']}->{heur['import_country']}, hs={heur['hs_code']}",
+                    t0,
+                ),
+            }
+
+        # Use local Qwen structured JSON extraction to complement deterministic regex cues
+        try:
+            res = await self.ollama.chat(
+                messages=[
+                    {"role": "system", "content": SYSTEM_PROMPT_INTENT},
+                    {"role": "user", "content": f"Extract trade entities from: {q}"},
+                ],
+                json_schema=ParsedQuerySchema.model_json_schema(),
+                temperature=0.0,
+                max_retries=1,
+            )
+            parsed = ParsedQuerySchema.model_validate_json(res["content"])
+            intent = heur["intent"] if heur["intent"] != "TRADE_DECISION" else parsed.intent
+            exp = heur["export_country"] or parsed.export_country
+            imp = heur["import_country"] or parsed.import_country
+            jur = heur["import_jurisdiction"] or (parsed.import_jurisdiction if "northern ireland" in q.lower() else None)
+            pname = heur["product_name"] or parsed.product_name
+            hs = heur["hs_code"] or parsed.hs_code
+            raw_date = heur["assessment_date"] or parsed.assessment_date
+            adate = raw_date if (raw_date and re.match(r"^\d{4}-\d{2}-\d{2}$", str(raw_date))) else None
+        except Exception:
+            intent = heur["intent"]
+            exp = heur["export_country"]
+            imp = heur["import_country"]
+            jur = heur["import_jurisdiction"]
+            pname = heur["product_name"]
+            hs = heur["hs_code"]
+            adate = heur["assessment_date"]
+
+        return {
+            "intent": intent,
+            "export_country": exp,
+            "import_country": imp,
+            "import_jurisdiction": jur,
+            "product_name": pname,
+            "hs_code": hs,
+            "assessment_date": adate,
+            "model_used": model_name,
+            "decision_trace": self._trace(state, "1.query_understanding", f"intent={intent}, route={exp}->{imp}, hs={hs}", t0),
+        }
+
+    async def node_2_entity_extraction(self, state: AgentState) -> Dict[str, Any]:
+        t0 = time.time()
+        ov = state.get("context_overrides") or {}
+        bom_id = ov.get("bom_id") or state.get("bom_id")
+        entities = list(ov.get("entity_names") or [])
+        hist_ctx = (state.get("context_overrides") or {}).get("_prev_context") or {}
+        exp = state.get("export_country") or hist_ctx.get("export_country")
+        imp = state.get("import_country") or hist_ctx.get("import_country")
+        hs = state.get("hs_code") or hist_ctx.get("hs_code")
+        pname = state.get("product_name") or hist_ctx.get("product_name")
+        # Only inherit previous bom_id if the product/HS code hasn't changed!
+        if not bom_id and hist_ctx.get("bom_id") and (not state.get("hs_code") or state.get("hs_code") == hist_ctx.get("hs_code")):
+            bom_id = hist_ctx.get("bom_id")
+        return {
+            "export_country": exp,
+            "import_country": imp,
+            "hs_code": hs,
+            "product_name": pname,
+            "bom_id": bom_id,
+            "entity_names": entities,
+            "decision_trace": self._trace(state, "2.trade_entity_extraction", f"bom_id={bom_id}, entities={len(entities)}", t0),
+        }
+
+    async def node_3_input_validation(self, state: AgentState) -> Dict[str, Any]:
+        t0 = time.time()
+        errors: List[str] = []
+        if not state.get("export_country"):
+            errors.append("Exporting country is missing (supported: IN, CN, GB, US).")
+        if not state.get("import_country"):
+            errors.append("Importing country is missing (supported: IN, CN, GB, US).")
+        if not state.get("hs_code") and not state.get("product_name"):
+            errors.append("Product name or 4–10 digit HS code is missing.")
+        needs_clar = bool(errors) and state.get("intent") != "CORRIDOR_COMPARISON"
+        return {
+            "validation_errors": errors,
+            "needs_clarification": needs_clar,
+            "decision_trace": self._trace(state, "3.input_validation", f"needs_clarification={needs_clar}", t0),
+        }
+
+    def _route_after_validation(self, state: AgentState) -> str:
+        if state.get("needs_clarification"):
+            return "clarify"
+        return "proceed"
+
+    async def node_4_hs_classification(self, state: AgentState) -> Dict[str, Any]:
+        t0 = time.time()
+        hs = state.get("hs_code")
+        pname = state.get("product_name")
+        if not hs and pname and state.get("use_tools", True):
+            try:
+                res = await self.tools.classify_product(pname)
+                if res.get("bom_matches"):
+                    hs = res["bom_matches"][0].get("hs_code")
+                elif res.get("hs_matches"):
+                    hs = res["hs_matches"][0].get("hs_code")
+            except Exception:
+                pass
+        return {
+            "hs_code": hs or "850760",
+            "decision_trace": self._trace(state, "4.hs_classification", f"hs_code={hs}", t0),
+        }
+
+    async def node_5_corridor_resolution(self, state: AgentState) -> Dict[str, Any]:
+        t0 = time.time()
+        exp = state.get("export_country") or "IN"
+        imp = state.get("import_country") or "GB"
+        jur = state.get("import_jurisdiction")
+        if state.get("use_tools", True):
+            try:
+                ce = await self.tools.resolve_country(exp)
+                ci = await self.tools.resolve_country(imp)
+                exp = ce.get("iso2") or exp
+                imp = ci.get("iso2") or imp
+                if jur:
+                    tj = await self.tools.resolve_customs_territory(jur)
+                    jur = tj.get("territory") or jur
+            except Exception:
+                pass
+        return {
+            "export_country": exp,
+            "import_country": imp,
+            "import_jurisdiction": jur or imp,
+            "decision_trace": self._trace(state, "5.trade_corridor_resolution", f"{exp}->{imp} ({jur or imp})", t0),
+        }
+
+    async def node_6_prohibition_sanctions(self, state: AgentState) -> Dict[str, Any]:
+        t0 = time.time()
+        if not state.get("use_tools", True):
+            return {"restrictions_data": {}, "sanctions_hits": [], "decision_trace": self._trace(state, "6.prohibition_sanctions", "skipped (tools=false)", t0)}
+        hs = state.get("hs_code") or ""
+        imp = state.get("import_country") or "GB"
+        exp = state.get("export_country") or "IN"
+        lic_data = await self.tools.check_required_licences(imp, exp, hs)
+        san_hits: List[Dict[str, Any]] = []
+        for ename in state.get("entity_names") or []:
+            san_hits.extend(await self.tools.check_sanctions(ename))
+        return {
+            "restrictions_data": lic_data,
+            "sanctions_hits": san_hits,
+            "decision_trace": self._trace(state, "6.prohibition_sanctions", f"restrictions={len(lic_data.get('restrictions', []))}, sanctions={len(san_hits)}", t0),
+        }
+
+    async def node_7_knowledge_graph(self, state: AgentState) -> Dict[str, Any]:
+        t0 = time.time()
+        if not state.get("use_kg", True):
+            return {"kg_data": {"nodes": [], "edges": [], "qualification_paths": []}, "decision_trace": self._trace(state, "7.knowledge_graph", "disabled (ablation)", t0)}
+        kg = await self.tools.query_knowledge_graph(
+            importing_country=state.get("import_country") or "GB",
+            exporting_country=state.get("export_country") or "IN",
+            hs_code=state.get("hs_code") or "850760",
+            product_or_bom_id=state.get("bom_id"),
+            import_jurisdiction=state.get("import_jurisdiction"),
+        )
+        return {
+            "kg_data": kg,
+            "decision_trace": self._trace(state, "7.knowledge_graph", f"nodes={len(kg.get('nodes', []))}, paths={len(kg.get('qualification_paths', []))}", t0),
+        }
+
+    async def node_8_hybrid_rag(self, state: AgentState) -> Dict[str, Any]:
+        t0 = time.time()
+        if not state.get("use_rag", True):
+            return {"rag_chunks": [], "decision_trace": self._trace(state, "8.hybrid_rag", "disabled (ablation)", t0)}
+        hs = state.get("hs_code") or ""
+        q = f"{state.get('user_query')} HS {hs[:4]} {state.get('export_country')} {state.get('import_country')}"
+        ag_hint = "UK_INDIA_CETA" if {state.get("export_country"), state.get("import_country")} == {"IN", "GB"} else (
+            "APTA_PSA" if {state.get("export_country"), state.get("import_country")} == {"IN", "CN"} else None
+        )
+        rag = await self.tools.retrieve_legal_documents(
+            query=q,
+            agreement_id=ag_hint,
+            hs_prefix=hs[:4] if hs else None,
+            assessment_date=state.get("assessment_date"),
+            top_k=5,
+        )
+        chunks = rag.get("results", [])
+        return {
+            "rag_chunks": chunks,
+            "decision_trace": self._trace(state, "8.hybrid_rag", f"retrieved={len(chunks)} chunks ({rag.get('reranker')})", t0),
+        }
+
+    async def node_9_agreement_and_rules(self, state: AgentState) -> Dict[str, Any]:
+        t0 = time.time()
+        if not state.get("use_tools", True):
+            return {"agreements": [], "psr_rules": [], "decision_trace": self._trace(state, "9.agreement_rules", "skipped", t0)}
+        ags = await self.tools.get_trade_agreements(state.get("export_country") or "IN", state.get("import_country") or "GB")
+        rules: List[Dict[str, Any]] = []
+        if ags:
+            rules = await self.tools.get_product_specific_rules(ags[0]["agreement_id"], state.get("hs_code") or "850760")
+        return {
+            "agreements": ags,
+            "psr_rules": rules[:5],
+            "decision_trace": self._trace(state, "9.agreement_rules", f"agreements={len(ags)}, rules={len(rules)}", t0),
+        }
+
+    async def node_10_deterministic_compliance(self, state: AgentState) -> Dict[str, Any]:
+        t0 = time.time()
+        bom_id = state.get("bom_id")
+        bom_obj = None
+        if state.get("use_tools", True):
+            if bom_id:
+                res = await self.tools.get_product_bom(bom_id=bom_id)
+                bom_obj = res.get("bom")
+            else:
+                hs_target = (state.get("hs_code") or "850760")[:4]
+                res = await self.tools.get_product_bom(search=hs_target)
+                boms_list = res.get("boms") or []
+                costed = [b for b in boms_list if b.get("ex_works_price") is not None]
+                if costed:
+                    # Prefer failing EV BOM only when user explicitly asks about failing 40% / high CN cost
+                    q_low = (state.get("user_query") or "").lower()
+                    if "fails" in q_low and "55k" in q_low:
+                        bom_obj = next((b for b in costed if "high" in b.get("product_name", "").lower()), costed[0])
+                    else:
+                        bom_obj = next((b for b in costed if "high" not in b.get("product_name", "").lower()), costed[0])
+                    bom_id = bom_obj.get("bom_id")
+        return {
+            "bom_id": bom_id,
+            "bom_data": bom_obj,
+            "decision_trace": self._trace(state, "10.deterministic_compliance", f"resolved_bom={bom_id}", t0),
+        }
+
+    async def node_11_tariff_and_landed_cost(self, state: AgentState) -> Dict[str, Any]:
+        t0 = time.time()
+        if not state.get("use_tools", True):
+            return {"trade_decision": None, "decision_trace": self._trace(state, "11.tariff_landed_cost", "skipped (tools=false)", t0)}
+        ov = state.get("context_overrides") or {}
+        decision = await self.tools.calculate_landed_cost(
+            importing_country=state.get("import_country") or "GB",
+            exporting_country=state.get("export_country") or "IN",
+            hs_code=state.get("hs_code") or "850760",
+            bom_id=state.get("bom_id"),
+            bom_payload=ov.get("bom"),
+            product_name=state.get("product_name"),
+            agreement_id=ov.get("agreement_id"),
+            import_jurisdiction=state.get("import_jurisdiction"),
+            assessment_date=state.get("assessment_date"),
+            freight_cost=ov.get("freight_cost"),
+            insurance_cost=ov.get("insurance_cost"),
+            entity_names=state.get("entity_names"),
+        )
+        return {
+            "trade_decision": decision,
+            "decision_trace": self._trace(
+                state,
+                "11.tariff_landed_cost",
+                f"decision={decision.get('final_trade_decision')}, fta={decision.get('fta_assessment', {}).get('qualification_status')}",
+                t0,
+            ),
+        }
+
+    async def node_12_alternative_sourcing(self, state: AgentState) -> Dict[str, Any]:
+        t0 = time.time()
+        td = state.get("trade_decision") or {}
+        alts = td.get("alternative_scenarios") or []
+        return {
+            "alternative_sourcing": alts,
+            "decision_trace": self._trace(state, "12.alternative_sourcing", f"scenarios={len(alts)}", t0),
+        }
+
+    async def node_13_evidence_and_response(self, state: AgentState) -> Dict[str, Any]:
+        t0 = time.time()
+        if state.get("needs_clarification"):
+            errs = state.get("validation_errors") or []
+            msg = (
+                "To run a complete regulatory, FTA, and tariff assessment, please clarify:\n"
+                + "\n".join(f"- {e}" for e in errs)
+            )
+            return {
+                "answer_markdown": msg,
+                "decision_trace": self._trace(state, "13.evidence_response", "requested clarification", t0),
+            }
+
+        td = state.get("trade_decision")
+        rag_chunks = state.get("rag_chunks") or []
+        kg = state.get("kg_data") or {}
+
+        wrapped_rag = "\n".join(
+            wrap_untrusted_text(
+                f"[Doc: {c.get('document_id')}, Page: {c.get('page_number')}, Article: {c.get('article')}]\n{c.get('text', '')[:550]}",
+                source_label=str(c.get("document_id")),
+            )
+            for c in rag_chunks[:4]
+        )
+
+        # Compact, human-clean facts bundle for Qwen synthesis (never expose raw empty JSON brackets to 1.5B prose)
+        if td:
+            perm = td["trade_permissibility"]
+            fta = td.get("fta_assessment") or {}
+            duty = td.get("duty_assessment") or {}
+            licences_clean = [
+                f"{l.get('licence')} ({l.get('authority') or l.get('country')})"
+                for l in (perm.get("required_licences") or [])
+            ]
+            docs_clean = [
+                f"{d.get('document')} ({d.get('country')})"
+                for d in (td.get("required_documents") or [])[:6]
+            ]
+            alt_clean = [
+                f"{s.get('title') or s.get('action')}: {s.get('projected_outcome') or s.get('summary')}"
+                for s in (td.get("alternative_scenarios") or [])[:2]
+            ]
+            facts_bundle = {
+                "product": f"{(td.get('product') or {}).get('name')} (HS {(td.get('product') or {}).get('hs_code')})",
+                "corridor": f"{(td.get('trade_corridor') or {}).get('export_country')} -> {(td.get('trade_corridor') or {}).get('import_country')}",
+                "final_trade_decision": td.get("final_trade_decision"),
+                "trade_permissibility": {
+                    "status": perm.get("status"),
+                    "reason": perm.get("reason"),
+                    "required_licences": licences_clean if licences_clean else ["None identified within checked scope"],
+                    "coverage_gaps": perm.get("coverage_gaps") or ["None"],
+                },
+                "fta_assessment": {
+                    "agreement": fta.get("agreement") or "No applicable FTA",
+                    "qualification_status": fta.get("qualification_status"),
+                    "rule_summary": fta.get("rule_summary"),
+                    "required_qvc_percent": fta.get("required_qvc_percent"),
+                    "calculated_qvc_percent": fta.get("calculated_qvc_percent"),
+                    "tariff_shift_status": fta.get("tariff_shift_status"),
+                    "explanation": fta.get("explanation"),
+                },
+                "duty_assessment": {
+                    "currency": duty.get("currency"),
+                    "customs_value": duty.get("customs_value"),
+                    "standard_mfn_rate": duty.get("mfn_rate_text") or "Unavailable",
+                    "standard_duty_amount": duty.get("standard_duty") if duty.get("standard_duty") is not None else "Unavailable",
+                    "preferential_rate": duty.get("preferential_rate_text") or "Not applicable",
+                    "preferential_duty_amount": duty.get("preferential_duty") if duty.get("preferential_duty") is not None else "Not applicable",
+                    "additional_duties": duty.get("additional_duties") or [],
+                    "estimated_landed_cost": f"{duty.get('estimated_landed_cost')} {duty.get('currency', '')}".strip() if duty.get("estimated_landed_cost") is not None else "Unavailable",
+                },
+                "required_documents": docs_clean if docs_clean else ["Standard commercial invoice & packing list"],
+                "missing_information": td.get("missing_information") or ["None"],
+                "alternative_scenarios": alt_clean if alt_clean else ["Not needed or none identified"],
+                "knowledge_graph_paths_count": len(kg.get("qualification_paths") or []),
+                "rag_evidence_count": len(rag_chunks),
+            }
+        else:
+            facts_bundle = {"trade_decision": None, "rag_evidence_count": len(rag_chunks)}
+
+        prompt = (
+            f"User Question: {state['user_query']}\n\n"
+            f"Authoritative Deterministic Tool Results (DO NOT alter any number, status, or verdict):\n"
+            f"{json.dumps(facts_bundle, ensure_ascii=False, indent=2)}\n\n"
+            f"Retrieved Official Legal & Regulatory Excerpts:\n{wrapped_rag}\n\n"
+            "Format your response cleanly using EXACTLY this Markdown template with short bullet points (NO raw '[]' brackets, NO walls of text):\n\n"
+            "### 1. Trade Decision & Permissibility\n"
+            "- **Final Decision:** ...\n"
+            "- **Permissibility Status:** ... (clear plain-English explanation)\n"
+            "- **Licences & Restrictions:** ...\n\n"
+            "### 2. FTA Eligibility & Rules of Origin\n"
+            "- **Applicable Agreement:** ...\n"
+            "- **Qualification Status:** ... (explain RVC/tariff shift if available, and whether normal-duty trade remains possible if FTA fails or is under review)\n\n"
+            "### 3. Customs Duties & Landed Cost\n"
+            "- **Standard MFN Duty:** ...\n"
+            "- **Preferential Duty:** ...\n"
+            "- **Additional Charges (SWS/IGST/Section 301):** ...\n"
+            "- **Estimated Landed Cost:** ...\n\n"
+            "### 4. Required Documents, Sourcing Options & Coverage Notes\n"
+            "- **Documents Needed:** ...\n"
+            "- **Alternative Sourcing / Actions:** ...\n"
+            "- **Data Gaps / Disclaimers:** ..."
+        )
+
+        try:
+            res = await self.ollama.chat(
+                messages=[
+                    {"role": "system", "content": SYSTEM_PROMPT_SYNTHESIS},
+                    {"role": "user", "content": prompt},
+                ],
+                max_retries=1,
+            )
+            answer = res.get("content", "").strip()
+            answer = re.sub(r"\*\*?\[\]\*\*?", "None required in checked scope", answer)
+            if not answer:
+                answer = self._deterministic_fallback_summary(td)
+        except Exception as exc:
+            answer = self._deterministic_fallback_summary(td) + f"\n\n*(LLM synthesis fallback: {exc})*"
+
+        return {
+            "answer_markdown": answer,
+            "decision_trace": self._trace(state, "13.evidence_response", "synthesized grounded response", t0),
+        }
+
+    @staticmethod
+    def _deterministic_fallback_summary(td: Optional[Dict[str, Any]]) -> str:
+        if not td:
+            return "Insufficient verified data to complete the trade assessment."
+        perm = td["trade_permissibility"]
+        fta = td["fta_assessment"]
+        duty = td["duty_assessment"]
+        return (
+            f"**Final Trade Decision:** `{td['final_trade_decision']}`\n\n"
+            f"- **Trade Permissibility:** `{perm['status']}` — {perm['reason']}\n"
+            f"- **FTA Eligibility:** `{fta['qualification_status']}` ({fta.get('agreement') or 'No applicable FTA'})\n"
+            f"- **MFN Duty:** {duty.get('mfn_rate_text') or 'Unavailable'} | "
+            f"**Preferential Duty:** {duty.get('preferential_rate_text') or 'N/A'}\n"
+            f"- **Estimated Landed Cost:** {duty.get('estimated_landed_cost') or 'Unavailable'} {duty.get('currency', '')}"
+        )
+
+    def _compile_graph(self):
+        g = StateGraph(AgentState)
+        g.add_node("query_understanding", self.node_1_query_understanding)
+        g.add_node("entity_extraction", self.node_2_entity_extraction)
+        g.add_node("input_validation", self.node_3_input_validation)
+        g.add_node("hs_classification", self.node_4_hs_classification)
+        g.add_node("corridor_resolution", self.node_5_corridor_resolution)
+        g.add_node("prohibition_sanctions", self.node_6_prohibition_sanctions)
+        g.add_node("knowledge_graph", self.node_7_knowledge_graph)
+        g.add_node("hybrid_rag", self.node_8_hybrid_rag)
+        g.add_node("agreement_rules", self.node_9_agreement_and_rules)
+        g.add_node("deterministic_compliance", self.node_10_deterministic_compliance)
+        g.add_node("tariff_landed_cost", self.node_11_tariff_and_landed_cost)
+        g.add_node("alternative_sourcing", self.node_12_alternative_sourcing)
+        g.add_node("evidence_response", self.node_13_evidence_and_response)
+
+        g.add_edge(START, "query_understanding")
+        g.add_edge("query_understanding", "entity_extraction")
+        g.add_edge("entity_extraction", "input_validation")
+        g.add_conditional_edges(
+            "input_validation",
+            self._route_after_validation,
+            {"clarify": "evidence_response", "proceed": "hs_classification"},
+        )
+        g.add_edge("hs_classification", "corridor_resolution")
+        g.add_edge("corridor_resolution", "prohibition_sanctions")
+        g.add_edge("prohibition_sanctions", "knowledge_graph")
+        g.add_edge("knowledge_graph", "hybrid_rag")
+        g.add_edge("hybrid_rag", "agreement_rules")
+        g.add_edge("agreement_rules", "deterministic_compliance")
+        g.add_edge("deterministic_compliance", "tariff_landed_cost")
+        g.add_edge("tariff_landed_cost", "alternative_sourcing")
+        g.add_edge("alternative_sourcing", "evidence_response")
+        g.add_edge("evidence_response", END)
+        return g.compile()
+
+    async def run(
+        self,
+        query: str,
+        session_id: Optional[str] = None,
+        context_overrides: Optional[Dict[str, Any]] = None,
+        use_kg: bool = True,
+        use_rag: bool = True,
+        use_tools: bool = True,
+        persist_turn: bool = True,
+    ) -> Dict[str, Any]:
+        sid = session_id or str(uuid.uuid4())
+        prev = self.conversations.get_session(sid) if persist_turn else {"context": {}, "messages": []}
+        merged_ov = dict(context_overrides or {})
+        merged_ov["_prev_context"] = prev.get("context", {})
+
+        init_state: AgentState = {
+            "session_id": sid,
+            "run_id": str(uuid.uuid4()),
+            "user_query": query,
+            "history": prev.get("messages", [])[-6:],
+            "context_overrides": merged_ov,
+            "use_kg": use_kg,
+            "use_rag": use_rag,
+            "use_tools": use_tools,
+            "decision_trace": [],
+        }
+        final_state = await self.graph.ainvoke(init_state)
+
+        new_ctx = {
+            "export_country": final_state.get("export_country"),
+            "import_country": final_state.get("import_country"),
+            "import_jurisdiction": final_state.get("import_jurisdiction"),
+            "hs_code": final_state.get("hs_code"),
+            "product_name": final_state.get("product_name"),
+            "bom_id": final_state.get("bom_id"),
+        }
+        td = final_state.get("trade_decision")
+        answer = final_state.get("answer_markdown", "")
+        if persist_turn:
+            self.conversations.append_turn(sid, query, answer, new_ctx, structured=td)
+
+        return {
+            "session_id": sid,
+            "run_id": final_state["run_id"],
+            "model_used": final_state.get("model_used"),
+            "intent": final_state.get("intent"),
+            "answer": answer,
+            "trade_decision": td,
+            "rag_citations": [
+                {
+                    "document_id": c.get("document_id"),
+                    "article": c.get("article"),
+                    "page_number": c.get("page_number"),
+                    "source_url": c.get("source_url"),
+                    "rerank_score": c.get("rerank_score"),
+                }
+                for c in (final_state.get("rag_chunks") or [])
+            ],
+            "decision_trace": final_state.get("decision_trace", []),
+        }

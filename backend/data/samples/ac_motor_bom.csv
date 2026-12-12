@@ -1,0 +1,5 @@
+component_name,hs_code,supplier_country,country_of_origin,component_cost,currency,quantity,unit,manufacturing_process,origin_status,evidence_reference
+Electrical Steel Laminations,722511,CN,CN,12000,INR,25,kg,CRGO steel slitting,NON_ORIGINATING,Sample CN steel mill invoice
+Precision Bearings,848210,DE,DE,4500,INR,2,pcs,Bearing grinding,NON_ORIGINATING,Sample DE supplier invoice
+Enameled Copper Stator Windings,854411,IN,IN,11500,INR,1,set,Copper drawing & coil winding,ORIGINATING,Sample IN supplier declaration
+"Cast Iron Frame, Rotor Assembly & Load Test",850152,IN,IN,14000,INR,1,unit,"Casting, machining & balancing",ORIGINATING,Sample IN work order

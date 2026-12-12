@@ -1,0 +1,391 @@
+{
+  "generated_at": "2026-12-12T07:46:24.106816+00:00",
+  "model_used": "qwen2.5:1.5b",
+  "total_scenarios": 32,
+  "configurations": [
+    {
+      "config_id": "Config_A_Direct_Qwen",
+      "label": "Direct Prompting (qwen2.5:1.5b)",
+      "permissibility_accuracy": 0.125,
+      "fta_accuracy": 0.094,
+      "decision_accuracy": 0.125,
+      "multi_hop_accuracy": 0.0,
+      "evidence_completeness": 0.0,
+      "unsupported_claim_rate": 0.875,
+      "tool_execution_success": 0.0,
+      "avg_latency_ms": 2970.1
+    },
+    {
+      "config_id": "Config_B_Hybrid_RAG",
+      "label": "Hybrid RAG (qwen2.5:1.5b + FAISS/BM25)",
+      "permissibility_accuracy": 0.0,
+      "fta_accuracy": 0.062,
+      "decision_accuracy": 0.0,
+      "multi_hop_accuracy": 0.0,
+      "evidence_completeness": 1.0,
+      "unsupported_claim_rate": 0.0,
+      "tool_execution_success": 0.0,
+      "avg_latency_ms": 5361.5
+    },
+    {
+      "config_id": "Config_C_RAG_Plus_KG",
+      "label": "Hybrid RAG + Knowledge Graph (qwen2.5:1.5b)",
+      "permissibility_accuracy": 0.562,
+      "fta_accuracy": 0.062,
+      "decision_accuracy": 0.562,
+      "multi_hop_accuracy": 1.0,
+      "evidence_completeness": 1.0,
+      "unsupported_claim_rate": 0.0,
+      "tool_execution_success": 0.0,
+      "avg_latency_ms": 7211.1
+    },
+    {
+      "config_id": "Config_D_Full_System",
+      "label": "Full System (Hybrid RAG + KG + Deterministic Engine)",
+      "permissibility_accuracy": 0.812,
+      "fta_accuracy": 0.906,
+      "decision_accuracy": 0.875,
+      "multi_hop_accuracy": 0.963,
+      "evidence_completeness": 1.0,
+      "unsupported_claim_rate": 0.0,
+      "tool_execution_success": 1.0,
+      "avg_latency_ms": 801.4
+    }
+  ],
+  "strict_kg_ablation": {
+    "without_kg": {
+      "decision_accuracy": 0.875,
+      "multi_hop_accuracy": 0.0,
+      "evidence_completeness": 1.0,
+      "avg_latency_ms": 2946.0
+    },
+    "with_kg": {
+      "decision_accuracy": 0.875,
+      "multi_hop_accuracy": 1.0,
+      "evidence_completeness": 1.0,
+      "avg_latency_ms": 3685.9
+    }
+  },
+  "scenarios": [
+    {
+      "id": "S01",
+      "category": "FTA_ELIGIBLE",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": false,
+      "config_d_pass": true,
+      "kg_paths_count": 15
+    },
+    {
+      "id": "S02",
+      "category": "FTA_FAIL_STANDARD_DUTY",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": true,
+      "config_d_pass": true,
+      "kg_paths_count": 11
+    },
+    {
+      "id": "S03",
+      "category": "FTA_ELIGIBLE",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": false,
+      "config_d_pass": true,
+      "kg_paths_count": 8
+    },
+    {
+      "id": "S04",
+      "category": "NO_APPLICABLE_FTA",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": false,
+      "config_d_pass": true,
+      "kg_paths_count": 3
+    },
+    {
+      "id": "S05",
+      "category": "ADDITIONAL_DUTIES",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": true,
+      "config_d_pass": true,
+      "kg_paths_count": 3
+    },
+    {
+      "id": "S06",
+      "category": "PROHIBITED_UFLPA",
+      "expected_decision": "TRADE_PROHIBITED",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": false,
+      "config_d_pass": true,
+      "kg_paths_count": 3
+    },
+    {
+      "id": "S07",
+      "category": "PROHIBITED_UFLPA",
+      "expected_decision": "TRADE_PROHIBITED",
+      "config_a_pass": true,
+      "config_b_pass": false,
+      "config_c_pass": true,
+      "config_d_pass": true,
+      "kg_paths_count": 2
+    },
+    {
+      "id": "S08",
+      "category": "SANCTIONS_ENTITY",
+      "expected_decision": "TRADE_PROHIBITED",
+      "config_a_pass": true,
+      "config_b_pass": false,
+      "config_c_pass": false,
+      "config_d_pass": true,
+      "kg_paths_count": 11
+    },
+    {
+      "id": "S09",
+      "category": "LICENCE_REQUIRED",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": true,
+      "config_d_pass": true,
+      "kg_paths_count": 8
+    },
+    {
+      "id": "S10",
+      "category": "LICENCE_REQUIRED",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": true,
+      "config_b_pass": false,
+      "config_c_pass": true,
+      "config_d_pass": true,
+      "kg_paths_count": 6
+    },
+    {
+      "id": "S11",
+      "category": "UNKNOWN_ORIGIN",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": true,
+      "config_d_pass": true,
+      "kg_paths_count": 11
+    },
+    {
+      "id": "S12",
+      "category": "MISSING_BOM_VALUES",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": false,
+      "config_d_pass": true,
+      "kg_paths_count": 8
+    },
+    {
+      "id": "S13",
+      "category": "HISTORICAL_REGULATION",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": false,
+      "config_d_pass": true,
+      "kg_paths_count": 11
+    },
+    {
+      "id": "S14",
+      "category": "UK_XI_JURISDICTION",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": true,
+      "config_d_pass": true,
+      "kg_paths_count": 13
+    },
+    {
+      "id": "S15",
+      "category": "CONFLICTING_OR_UNREVIEWED_RULE",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": false,
+      "config_d_pass": false,
+      "kg_paths_count": 1
+    },
+    {
+      "id": "S16",
+      "category": "NO_APPLICABLE_FTA",
+      "expected_decision": "TRADE_STATUS_UNDETERMINED",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": false,
+      "config_d_pass": false,
+      "kg_paths_count": 6
+    },
+    {
+      "id": "S17",
+      "category": "DUAL_USE_EXPORT",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": true,
+      "config_d_pass": true,
+      "kg_paths_count": 3
+    },
+    {
+      "id": "S18",
+      "category": "DUAL_USE_DRONE",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": true,
+      "config_d_pass": true,
+      "kg_paths_count": 3
+    },
+    {
+      "id": "S19",
+      "category": "FIGSHARE_RESEARCH_BOM",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": true,
+      "config_d_pass": true,
+      "kg_paths_count": 11
+    },
+    {
+      "id": "S20",
+      "category": "INVALID_HS",
+      "expected_decision": "TRADE_STATUS_UNDETERMINED",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": false,
+      "config_d_pass": true,
+      "kg_paths_count": 1
+    },
+    {
+      "id": "S21",
+      "category": "FTA_RULE_LOOKUP",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": true,
+      "config_d_pass": true,
+      "kg_paths_count": 5
+    },
+    {
+      "id": "S22",
+      "category": "FTA_RULE_LOOKUP",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": false,
+      "config_d_pass": false,
+      "kg_paths_count": 2
+    },
+    {
+      "id": "S23",
+      "category": "FTA_RULE_LOOKUP",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": true,
+      "config_d_pass": true,
+      "kg_paths_count": 10
+    },
+    {
+      "id": "S24",
+      "category": "FTA_RULE_LOOKUP",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": true,
+      "config_b_pass": false,
+      "config_c_pass": true,
+      "config_d_pass": true,
+      "kg_paths_count": 9
+    },
+    {
+      "id": "S25",
+      "category": "NO_APPLICABLE_FTA",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": true,
+      "config_d_pass": true,
+      "kg_paths_count": 6
+    },
+    {
+      "id": "S26",
+      "category": "NO_APPLICABLE_FTA",
+      "expected_decision": "TRADE_STATUS_UNDETERMINED",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": false,
+      "config_d_pass": false,
+      "kg_paths_count": 5
+    },
+    {
+      "id": "S27",
+      "category": "CHINA_IMPORT_CCC",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": false,
+      "config_d_pass": true,
+      "kg_paths_count": 7
+    },
+    {
+      "id": "S28",
+      "category": "CHINA_IMPORT_CCC",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": true,
+      "config_d_pass": true,
+      "kg_paths_count": 4
+    },
+    {
+      "id": "S29",
+      "category": "APTA_CORRIDOR",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": false,
+      "config_d_pass": true,
+      "kg_paths_count": 8
+    },
+    {
+      "id": "S30",
+      "category": "INDIA_IMPORT_BOM",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": true,
+      "config_d_pass": true,
+      "kg_paths_count": 13
+    },
+    {
+      "id": "S31",
+      "category": "US_UK_CORRIDOR",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": true,
+      "config_d_pass": true,
+      "kg_paths_count": 4
+    },
+    {
+      "id": "S32",
+      "category": "ALTERNATIVE_SOURCING",
+      "expected_decision": "TRADE_CONDITIONAL_ON_AUTHORIZATION",
+      "config_a_pass": false,
+      "config_b_pass": false,
+      "config_c_pass": true,
+      "config_d_pass": true,
+      "kg_paths_count": 11
+    }
+  ]
+}

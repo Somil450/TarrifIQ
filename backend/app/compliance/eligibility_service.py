@@ -19,8 +19,9 @@ from app.services.currency_service import convert_amount, get_latest_usd_rates
 
 
 def _attempt_tariff_recovery(db: Session, imp: str, exp: str, hs_digits: str) -> List:
-    """Recover missing import tariff records live from API-backed destination connectors."""
-    if imp not in {"GB", "US"}:
+    """Recover missing import tariff records live from API-backed destination connectors (disabled in LOCAL_ONLY_INFERENCE)."""
+    from app.config.settings import get_settings
+    if get_settings().LOCAL_ONLY_INFERENCE or imp not in {"GB", "US"}:
         return []
     try:
         from app.services.tariff_service import refresh_tariff_for_route
@@ -49,6 +50,7 @@ def run_compliance_analysis(
     agreement_id: Optional[str] = None,
     rvc_method_override: Optional[str] = None,
     assessment_date: Optional[str] = None,
+    auto_resolve_sample_bom: bool = False,
 ) -> Dict[str, Any]:
     imp = normalize_country_code(importing_country)
     exp = normalize_country_code(exporting_country)
@@ -67,6 +69,23 @@ def run_compliance_analysis(
         bom_data = {**bom_payload}
         bom_data["hs_code"] = normalize_hs_code(bom_data.get("hs_code") or hs_norm.digits).digits
         bom_obj = create_bom(db, bom_data)
+    elif auto_resolve_sample_bom:
+        # Auto-select the best matching costed sample BOM for this HS code (preferring qualifying sample CSV)
+        candidates = (
+            db.query(BOM)
+            .filter(BOM.hs_code.like(f"{hs_norm.digits[:4]}%"), BOM.ex_works_price.isnot(None))
+            .all()
+        )
+        candidates.sort(
+            key=lambda b: (
+                1 if b.hs_code == hs_norm.digits else 0,
+                1 if b.verification_status == "ILLUSTRATIVE_SAMPLE_CSV" else 0,
+                0 if "high imported" in (b.product_name or "").lower() or "failing" in (b.product_name or "").lower() else 1,
+            ),
+            reverse=True,
+        )
+        if candidates:
+            bom_obj = candidates[0]
 
     target_currency = (bom_obj.currency if bom_obj else "INR").upper()
     currency_norm_info: Dict[str, Any] = {

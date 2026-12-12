@@ -1,0 +1,7 @@
+{
+  "status": "DATASET_PREPARED",
+  "train_count": 65,
+  "val_count": 5,
+  "test_count": 3,
+  "split_strategy": "Grouped by agreement_id + HS chapter to eliminate document/product leakage."
+}

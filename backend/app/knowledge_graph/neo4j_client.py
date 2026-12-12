@@ -22,15 +22,20 @@ class KnowledgeGraphClient:
         self._lock = threading.RLock()
         self._local_graph: Dict[str, Any] = {"nodes": {}, "edges": []}
         self._edge_map: Dict[str, Dict[str, Any]] = {}
+        self._loaded_mtime: Optional[float] = None
         self._load_local_graph()
 
     def _load_local_graph(self) -> None:
         FALLBACK_GRAPH_PATH.parent.mkdir(parents=True, exist_ok=True)
         if FALLBACK_GRAPH_PATH.exists():
             try:
+                mtime = FALLBACK_GRAPH_PATH.stat().st_mtime
+                if self._loaded_mtime is not None and mtime == self._loaded_mtime and self._local_graph.get("nodes"):
+                    return
                 loaded = json.loads(FALLBACK_GRAPH_PATH.read_text(encoding="utf-8"))
                 self._local_graph = loaded if isinstance(loaded, dict) else {"nodes": {}, "edges": []}
                 self._edge_map = {e["key"]: e for e in self._local_graph.get("edges", []) if isinstance(e, dict) and "key" in e}
+                self._loaded_mtime = mtime
             except Exception:
                 self._local_graph = {"nodes": {}, "edges": []}
                 self._edge_map = {}

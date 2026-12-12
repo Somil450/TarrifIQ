@@ -1,0 +1,5 @@
+component_name,hs_code,supplier_country,country_of_origin,component_cost,currency,quantity,unit,manufacturing_process,origin_status,evidence_reference
+Silicon Photovoltaic Cells,854142,CN,CN,7500,INR,144,cells,Wafer slicing & cell diffusion,NON_ORIGINATING,Sample CN cell invoice
+Tempered Solar Glass & EVA Encapsulant,700719,IN,IN,4500,INR,1,set,Glass tempering & extrusion,ORIGINATING,Sample IN supplier invoice
+Anodized Aluminum Frame & Junction Box,761090,IN,IN,3200,INR,1,set,Extrusion & molding,ORIGINATING,Sample IN mill cert
+"String Tabbing, Lamination & EL Testing",854143,IN,IN,2800,INR,1,panel,Automated lamination & flash test,ORIGINATING,Sample IN factory log

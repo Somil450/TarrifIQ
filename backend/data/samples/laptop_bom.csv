@@ -1,0 +1,5 @@
+component_name,hs_code,supplier_country,country_of_origin,component_cost,currency,quantity,unit,manufacturing_process,origin_status,evidence_reference
+Processor / SoC Module,854231,TW,TW,18000,INR,1,unit,Semiconductor fab,NON_ORIGINATING,Sample TW wafer/IC invoice
+LCD Display Panel,852411,CN,CN,8000,INR,1,unit,Display module lamination,NON_ORIGINATING,Sample CN panel invoice
+Lithium-ion Battery & Power Board,850760,IN,IN,9000,INR,1,unit,Domestic battery assembly,ORIGINATING,Sample IN supplier declaration
+"Magnesium Chassis, Motherboard SMT & Final Assembly",847130,IN,IN,25000,INR,1,unit,"SMT, chassis CNC & BIOS test",ORIGINATING,Sample IN production record

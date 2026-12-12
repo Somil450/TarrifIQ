@@ -29,4 +29,12 @@ TradeLens is an end-to-end cross-border tariff, Free Trade Agreement (FTA), and 
    - Synchronizes `Country`, `Product`, `HSCode`, `Component`, `Supplier`, `FTA`, `TariffRate`, `OriginRule`, `ManufacturingProcess`, `LegalClause`, and `SourceDocument` nodes to Neo4j (Bolt) with a persistent local graph fallback store when Neo4j is offline.
 
 6. **Web Application (`frontend/`)**
-   - React + TypeScript + Tailwind CSS enterprise dashboard communicating with FastAPI `/api/*` endpoints.
+   - React + TypeScript + Tailwind CSS enterprise dashboard communicating with FastAPI `/api/*` and PC2 `/ai/v1/*` endpoints, including the AI Trade Copilot (`/copilot`) and Knowledge Forge Evaluation (`/evaluation`).
+
+7. **Trade Feasibility, Duty & Alternative Sourcing (`backend/app/compliance/`)**
+   - `feasibility_service.py`: Separates Trade Permissibility (`PROHIBITED`, `RESTRICTED_LICENCE_REQUIRED`, `CONDITIONAL`, `PERMITTED_WITHIN_CHECKED_SCOPE`, `INSUFFICIENT_DATA`, `REQUIRES_HUMAN_REVIEW`) from FTA Eligibility and maps both into the 7-outcome deterministic decision matrix.
+   - `duty_calculator.py`: Uses `Decimal` precision for EXW vs CIF customs valuation, MFN/preferential duties, India cascading SWS+IGST, US Section 301, UK Import VAT, and estimated landed cost.
+   - `sourcing_optimizer.py`: Uses SciPy MILP optimization + deterministic re-evaluation to identify minimum lawful re-sourcing changes when FTA qualification fails.
+
+8. **PC2 AI Service (`pc2_ai/`)**
+   - Local Ollama (`qwen2.5:1.5b` + `nomic-embed-text:latest`), persistent `FAISS` + SQLite `FTS5` + `BM25` Hybrid RAG with RRF and `hybrid_cross_feature` reranking, 21 Pydantic-validated tools, and a 13-stage LangGraph workflow.
