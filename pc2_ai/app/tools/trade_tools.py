@@ -1,5 +1,6 @@
 """All 21 typed, Pydantic-validated Agent Tools backed strictly by PC1 HTTP REST APIs and PC2 Hybrid RAG."""
 
+import asyncio
 from typing import Any, Dict, List, Optional
 import httpx
 from pydantic import BaseModel, Field
@@ -9,7 +10,7 @@ from pc2_ai.app.rag.retriever import HybridRetriever
 
 
 class PC1Client:
-    """Async HTTPX client communicating strictly with PC1 REST endpoints."""
+    """Async HTTPX client communicating strictly with PC1 REST endpoints with IPv4 & transient retries."""
 
     def __init__(self) -> None:
         self.settings = get_ai_settings()
@@ -22,17 +23,39 @@ class PC1Client:
     def headers(self) -> Dict[str, str]:
         return {"X-Service-Token": self.settings.SERVICE_TOKEN}
 
+    def _candidate_bases(self) -> List[str]:
+        b = self.base_url
+        if "://localhost" in b:
+            return [b, b.replace("://localhost", "://127.0.0.1")]
+        return [b]
+
     async def get(self, path: str, params: Optional[Dict[str, Any]] = None) -> Any:
-        async with httpx.AsyncClient(timeout=20.0) as client:
-            r = await client.get(f"{self.base_url}{path}", params=params, headers=self.headers)
-            r.raise_for_status()
-            return r.json()
+        last_exc: Optional[Exception] = None
+        for attempt in range(3):
+            for base in self._candidate_bases():
+                try:
+                    async with httpx.AsyncClient(timeout=20.0) as client:
+                        r = await client.get(f"{base}{path}", params=params, headers=self.headers)
+                        r.raise_for_status()
+                        return r.json()
+                except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+                    last_exc = exc
+            await asyncio.sleep(0.5 * (attempt + 1))
+        raise last_exc  # type: ignore[misc]
 
     async def post(self, path: str, json_body: Optional[Dict[str, Any]] = None) -> Any:
-        async with httpx.AsyncClient(timeout=35.0) as client:
-            r = await client.post(f"{self.base_url}{path}", json=json_body or {}, headers=self.headers)
-            r.raise_for_status()
-            return r.json()
+        last_exc: Optional[Exception] = None
+        for attempt in range(3):
+            for base in self._candidate_bases():
+                try:
+                    async with httpx.AsyncClient(timeout=35.0) as client:
+                        r = await client.post(f"{base}{path}", json=json_body or {}, headers=self.headers)
+                        r.raise_for_status()
+                        return r.json()
+                except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+                    last_exc = exc
+            await asyncio.sleep(0.5 * (attempt + 1))
+        raise last_exc  # type: ignore[misc]
 
 
 class TradeToolkit:
