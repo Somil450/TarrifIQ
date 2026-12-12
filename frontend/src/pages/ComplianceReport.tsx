@@ -44,13 +44,13 @@ function formatOneLineApiSummary(td: StructuredTradeAssessment): {
   const kgCount = td.knowledge_graph_subgraph?.nodes?.length ?? td.knowledge_graph_paths.length
 
   const statusText: Record<string, string> = {
-    TRADE_POSSIBLE_WITH_PREFERENTIAL_DUTY: 'API Verified: Trade Valid & FTA Preferential Duty Eligible',
-    TRADE_POSSIBLE_WITH_STANDARD_DUTY: 'API Verified: Trade Valid at Standard MFN Duty (FTA Not Eligible)',
-    TRADE_POSSIBLE_WITH_NON_PREFERENTIAL_DUTY: 'API Verified: Trade Valid at Standard MFN Duty',
-    TRADE_CONDITIONAL_ON_AUTHORIZATION: 'API Verified: Trade Valid Upon Required Licences / Conformity',
-    TRADE_PROHIBITED: 'API Blocked: Trade Prohibited Under Verified Regulation',
-    TRADE_STATUS_UNDETERMINED: 'API Partial: Additional Origin or Tariff Inputs Required',
-    REQUIRES_HUMAN_REVIEW: 'API Review Needed: Partial Regulatory Coverage',
+    TRADE_POSSIBLE_WITH_PREFERENTIAL_DUTY: 'TRADE POSSIBLE: YES (Preferential FTA Duty Eligible)',
+    TRADE_POSSIBLE_WITH_STANDARD_DUTY: 'TRADE POSSIBLE: YES (Standard MFN Duty · FTA Not Eligible)',
+    TRADE_POSSIBLE_WITH_NON_PREFERENTIAL_DUTY: 'TRADE POSSIBLE: YES (Standard MFN Duty)',
+    TRADE_CONDITIONAL_ON_AUTHORIZATION: 'TRADE POSSIBLE: YES (Conditional on Required Licences / Conformity)',
+    TRADE_PROHIBITED: 'TRADE POSSIBLE: NO (Prohibited Under Verified Regulation)',
+    TRADE_STATUS_UNDETERMINED: 'TRADE POSSIBLE: UNDETERMINED (Additional Origin/Tariff Inputs Required)',
+    REQUIRES_HUMAN_REVIEW: 'TRADE POSSIBLE: REVIEW NEEDED (Partial Regulatory Coverage)',
   }
 
   const label = statusText[td.final_trade_decision] || td.final_trade_decision.replace(/_/g, ' ')

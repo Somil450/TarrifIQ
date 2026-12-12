@@ -561,6 +561,7 @@ export interface ValidationAudit {
   verdict: string
   label: string
   is_trade_valid: boolean | null
+  trade_possible?: boolean | null
   summary: string
   final_trade_decision?: string
   rag_chunks_count: number

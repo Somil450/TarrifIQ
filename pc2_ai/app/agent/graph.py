@@ -761,54 +761,75 @@ class TradeAgentOrchestrator:
         duty = td.get("duty_assessment") or {}
         prod = td.get("product") or {}
         corr = td.get("trade_corridor") or {}
+        fta_stat = fta.get("qualification_status") or "UNKNOWN"
+        mfn_txt = duty.get("mfn_rate_text") or "Standard MFN"
+        pref_txt = duty.get("preferential_rate_text") or "Preferential"
 
-        verdict_map = {
-            "TRADE_POSSIBLE_WITH_PREFERENTIAL_DUTY": (
+        if decision == "TRADE_POSSIBLE_WITH_PREFERENTIAL_DUTY":
+            verdict, label, is_valid, trade_possible = (
                 "VALID_CONFIRMED",
-                "VALID — TRADE PERMITTED & FTA ELIGIBLE",
+                f"TRADE POSSIBLE: YES — Preferential FTA Duty ({pref_txt})",
                 True,
-                "Corridor, tariff classification, permissibility, and FTA origin rules are verified.",
-            ),
-            "TRADE_POSSIBLE_WITH_STANDARD_DUTY": (
+                True,
+            )
+            summary = "Trade is legally permitted and qualifies for preferential FTA duty under checked rules."
+        elif decision == "TRADE_POSSIBLE_WITH_STANDARD_DUTY":
+            verdict, label, is_valid, trade_possible = (
                 "VALID_NON_PREFERENTIAL",
-                "VALID — TRADE PERMITTED AT STANDARD MFN DUTY (FTA NOT ELIGIBLE)",
+                f"TRADE POSSIBLE: YES — Standard MFN Duty ({mfn_txt}) Applies (FTA Not Eligible)",
                 True,
-                "Trade is legally permitted within checked scope at standard MFN duty; preferential FTA qualification did not pass.",
-            ),
-            "TRADE_POSSIBLE_WITH_NON_PREFERENTIAL_DUTY": (
+                True,
+            )
+            summary = "Trade IS legally possible at standard MFN duty even though preferential FTA qualification failed."
+        elif decision == "TRADE_POSSIBLE_WITH_NON_PREFERENTIAL_DUTY":
+            verdict, label, is_valid, trade_possible = (
                 "VALID_NON_PREFERENTIAL",
-                "VALID — TRADE PERMITTED AT STANDARD MFN DUTY (NO APPLICABLE FTA)",
+                f"TRADE POSSIBLE: YES — Standard MFN Duty ({mfn_txt}) Applies",
                 True,
-                "Trade is legally permitted within checked scope under standard MFN duty.",
-            ),
-            "TRADE_CONDITIONAL_ON_AUTHORIZATION": (
+                True,
+            )
+            summary = "No applicable FTA exists on this corridor; trade IS legally permitted under standard MFN duty."
+        elif decision == "TRADE_CONDITIONAL_ON_AUTHORIZATION":
+            if fta_stat == "ELIGIBLE":
+                duty_note = f"Preferential FTA Duty Eligible ({pref_txt})"
+            elif fta_stat == "NOT_ELIGIBLE":
+                duty_note = f"FTA Failed — Standard MFN Duty ({mfn_txt}) Applies"
+            else:
+                duty_note = f"MFN {mfn_txt}"
+            verdict, label, is_valid, trade_possible = (
                 "CONDITIONAL_VALID",
-                "CONDITIONAL — VALID ONLY WITH REQUIRED LICENCES / CERTIFICATIONS",
-                None,
-                "No prohibition or sanction matched, but shipment is invalid without mandatory import/export conformity licences.",
-            ),
-            "TRADE_PROHIBITED": (
+                f"TRADE POSSIBLE: YES (WITH REQUIRED LICENCES) — {duty_note}",
+                True,
+                True,
+            )
+            summary = (
+                "No trade ban or sanction matched. Shipment IS possible once mandatory conformity certifications/licences "
+                f"are held ({duty_note})."
+            )
+        elif decision == "TRADE_PROHIBITED":
+            verdict, label, is_valid, trade_possible = (
                 "NOT_VALID",
-                "NOT VALID — TRADE PROHIBITED",
+                "TRADE POSSIBLE: NO — TRADE IS PROHIBITED",
                 False,
-                "Applicable verified prohibition/sanction blocks this trade; customs duty payment cannot override a ban.",
-            ),
-            "REQUIRES_HUMAN_REVIEW": (
+                False,
+            )
+            summary = "Applicable verified prohibition or sanction blocks this shipment; paying additional customs duty cannot override a ban."
+        elif decision == "REQUIRES_HUMAN_REVIEW":
+            verdict, label, is_valid, trade_possible = (
                 "REQUIRES_HUMAN_REVIEW",
-                "REQUIRES HUMAN REVIEW — PARTIAL OR CONFLICTING EVIDENCE",
+                "TRADE POSSIBLE: UNDETERMINED — REQUIRES HUMAN LEGAL REVIEW",
                 None,
-                "Mandatory legal coverage or product-specific origin/tariff data is incomplete or requires licensed review.",
-            ),
-        }
-        verdict, label, is_valid, summary = verdict_map.get(
-            decision,
-            (
+                None,
+            )
+            summary = "Mandatory regulatory or Product-Specific Rule coverage requires human legal review before confirmation."
+        else:
+            verdict, label, is_valid, trade_possible = (
                 "INSUFFICIENT_DATA",
-                "INSUFFICIENT DATA — CANNOT VALIDATE COMPLETELY",
+                "TRADE POSSIBLE: UNDETERMINED — MISSING INPUTS OR COVERAGE",
                 None,
-                "Missing mandatory corridor, BOM, origin, or tariff schedule inputs prevent full validation.",
-            ),
-        )
+                None,
+            )
+            summary = "Missing mandatory corridor, BOM, origin, or tariff schedule inputs prevent a definitive determination."
 
         lic_count = len(perm.get("required_licences") or [])
         checks = [
@@ -845,6 +866,7 @@ class TradeAgentOrchestrator:
             "verdict": verdict,
             "label": label,
             "is_trade_valid": is_valid,
+            "trade_possible": trade_possible,
             "summary": summary,
             "final_trade_decision": decision,
             "rag_chunks_count": len(rag_chunks),

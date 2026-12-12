@@ -487,15 +487,18 @@ export const AICopilot: React.FC = () => {
                 </div>
                 {m.validation_audit && (
                   <div
-                    className={`mb-2 rounded px-2.5 py-1.5 font-mono text-[10px] font-semibold border ${
-                      m.validation_audit.is_trade_valid === true
-                        ? 'bg-emerald-500/12 border-emerald-500/40 text-emerald-300'
-                        : m.validation_audit.is_trade_valid === false
-                        ? 'bg-rose-500/12 border-rose-500/40 text-rose-300'
-                        : 'bg-amber-500/12 border-amber-500/40 text-amber-200'
+                    className={`mb-2.5 rounded-md px-3 py-2 font-mono text-[11px] font-bold tracking-wide border shadow-sm ${
+                      m.validation_audit.trade_possible === true || m.validation_audit.is_trade_valid === true
+                        ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
+                        : m.validation_audit.trade_possible === false || m.validation_audit.is_trade_valid === false
+                        ? 'bg-rose-500/20 border-rose-400/60 text-rose-200'
+                        : 'bg-amber-500/20 border-amber-400/60 text-amber-200'
                     }`}
                   >
-                    {m.validation_audit.label}
+                    <div>{m.validation_audit.label}</div>
+                    <div className="font-sans font-normal text-[11px] opacity-90 mt-0.5">
+                      {m.validation_audit.summary}
+                    </div>
                   </div>
                 )}
                 {m.role === 'assistant' ? (
@@ -552,17 +555,38 @@ export const AICopilot: React.FC = () => {
             <div className="rounded-lg bg-[#0c0e12] border border-white/[0.08] p-5 space-y-4 min-h-[700px]">
               {/* Top Decision Banner */}
               <div
-                className={`rounded-xl border p-4 flex flex-wrap items-center justify-between gap-3 ${
-                  DECISION_BANNER[activeAssessment.final_trade_decision] || 'border-slate-700 bg-slate-900'
+                className={`rounded-lg border p-4 flex flex-wrap items-center justify-between gap-3 ${
+                  DECISION_BANNER[activeAssessment.final_trade_decision] || 'border-white/10 bg-[#111318]'
                 }`}
               >
                 <div>
-                  <div className="text-[11px] uppercase tracking-wider opacity-80">
-                    Final Trade Decision · {activeAssessment.trade_corridor.export_country} →{' '}
-                    {activeAssessment.trade_corridor.import_country} ({activeAssessment.trade_corridor.import_jurisdiction || 'Default'}) · HS{' '}
-                    {activeAssessment.product.hs_code}
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase tracking-wider border ${
+                        activeAssessment.final_trade_decision === 'TRADE_PROHIBITED'
+                          ? 'bg-rose-500/25 border-rose-400/60 text-rose-100'
+                          : activeAssessment.final_trade_decision === 'TRADE_STATUS_UNDETERMINED' ||
+                            activeAssessment.final_trade_decision === 'REQUIRES_HUMAN_REVIEW'
+                          ? 'bg-amber-500/25 border-amber-400/60 text-amber-100'
+                          : 'bg-emerald-500/25 border-emerald-400/60 text-emerald-100'
+                      }`}
+                    >
+                      {activeAssessment.final_trade_decision === 'TRADE_PROHIBITED'
+                        ? 'TRADE POSSIBLE: NO'
+                        : activeAssessment.final_trade_decision === 'TRADE_STATUS_UNDETERMINED' ||
+                          activeAssessment.final_trade_decision === 'REQUIRES_HUMAN_REVIEW'
+                        ? 'TRADE POSSIBLE: UNDETERMINED'
+                        : activeAssessment.final_trade_decision === 'TRADE_CONDITIONAL_ON_AUTHORIZATION'
+                        ? 'TRADE POSSIBLE: YES (WITH REQUIRED LICENCES)'
+                        : 'TRADE POSSIBLE: YES'}
+                    </span>
+                    <span className="font-mono text-[11px] opacity-80">
+                      {activeAssessment.trade_corridor.export_country} →{' '}
+                      {activeAssessment.trade_corridor.import_country} ({activeAssessment.trade_corridor.import_jurisdiction || 'Default'}) · HS{' '}
+                      {activeAssessment.product.hs_code}
+                    </span>
                   </div>
-                  <div className="text-lg font-semibold mt-0.5">
+                  <div className="font-display text-lg font-semibold mt-0.5">
                     {activeAssessment.final_trade_decision.replace(/_/g, ' ')}
                   </div>
                 </div>

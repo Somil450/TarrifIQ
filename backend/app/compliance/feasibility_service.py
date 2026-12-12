@@ -283,6 +283,29 @@ def run_complete_trade_decision(
     if fta_status == "NOT_ELIGIBLE" and bom_obj and analysis_obj.rule_applied_id:
         rule_obj = db.query(OriginRule).filter(OriginRule.rule_id == analysis_obj.rule_applied_id).first()
         if rule_obj:
+            orig_parties = set(ag_obj.parties or []) if ag_obj else {exp}
+            opt_components = []
+            for c in bom_obj.components:
+                raw_st = (c.origin_status or "UNKNOWN").upper()
+                coo_iso = normalize_country_code(getattr(c, "origin_country_code", None) or c.country_of_origin)
+                eff_st = (
+                    ("ORIGINATING" if coo_iso in orig_parties else "NON_ORIGINATING")
+                    if raw_st in {"DECLARED", "DECLARED_TEST"} and coo_iso
+                    else raw_st
+                )
+                opt_components.append(
+                    {
+                        "component_name": c.component_name,
+                        "hs_code": c.hs_code,
+                        "country_of_origin": coo_iso or c.country_of_origin,
+                        "component_cost": c.component_cost,
+                        "unit_price": c.unit_price,
+                        "quantity": c.quantity,
+                        "cost_basis": getattr(c, "cost_basis", "UNKNOWN"),
+                        "currency": c.currency,
+                        "origin_status": eff_st,
+                    }
+                )
             bom_dict = {
                 "bom_id": bom_obj.bom_id,
                 "product_name": bom_obj.product_name,
@@ -292,17 +315,7 @@ def run_complete_trade_decision(
                 "fob_value": bom_obj.fob_value,
                 "customs_value": bom_obj.customs_value,
                 "currency": bom_obj.currency,
-                "components": [
-                    {
-                        "component_name": c.component_name,
-                        "hs_code": c.hs_code,
-                        "country_of_origin": c.country_of_origin,
-                        "component_cost": c.component_cost,
-                        "currency": c.currency,
-                        "origin_status": c.origin_status,
-                    }
-                    for c in bom_obj.components
-                ],
+                "components": opt_components,
             }
             rule_dict = {
                 "rule_id": rule_obj.rule_id,
