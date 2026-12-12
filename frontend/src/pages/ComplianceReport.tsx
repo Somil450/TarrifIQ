@@ -15,12 +15,57 @@ import {
   Check,
   Bot,
   RefreshCw,
+  CheckCircle2,
+  XCircle,
 } from 'lucide-react'
 import { useAsync } from '../hooks/useAsync'
 import { aiApi, api } from '../services/api'
 import { COUNTRY_NAMES, StatusBadge, formatTimestamp } from '../components/common/StatusBadge'
 import { MarkdownBlock } from '../components/common/MarkdownBlock'
-import type { AIChatResponse, BOM, ComplianceAnalysis, StructuredTradeAssessment } from '../types'
+import { KnowledgeGraphDiagram } from '../components/common/KnowledgeGraphDiagram'
+import type { AIChatResponse, BOM, ComplianceAnalysis, GraphEdge, GraphNode, StructuredTradeAssessment } from '../types'
+
+function formatOneLineApiSummary(td: StructuredTradeAssessment): {
+  text: string
+  tone: 'green' | 'amber' | 'rose'
+} {
+  const exp = td.trade_corridor.export_country
+  const jur = td.trade_corridor.import_jurisdiction || td.trade_corridor.import_country
+  const hs = td.product.hs_code
+  const mfn = td.duty_assessment.mfn_rate_text || 'MFN N/A'
+  const pref = td.duty_assessment.preferential_rate_text || 'FTA N/A'
+  const landed =
+    td.duty_assessment.estimated_landed_cost !== null && td.duty_assessment.estimated_landed_cost !== undefined
+      ? `${td.duty_assessment.estimated_landed_cost} ${td.duty_assessment.currency || ''}`.trim()
+      : 'Landed Cost Pending'
+  const ftaPart = td.fta_assessment.agreement
+    ? `${td.fta_assessment.qualification_status.replace(/_/g, ' ')} (${td.fta_assessment.calculated_qvc_percent !== null && td.fta_assessment.calculated_qvc_percent !== undefined ? `${td.fta_assessment.calculated_qvc_percent}% QVC` : td.fta_assessment.rule_summary || 'PSR checked'})`
+    : 'No Applicable FTA'
+  const kgCount = td.knowledge_graph_subgraph?.nodes?.length ?? td.knowledge_graph_paths.length
+
+  const statusText: Record<string, string> = {
+    TRADE_POSSIBLE_WITH_PREFERENTIAL_DUTY: 'API Verified: Trade Valid & FTA Preferential Duty Eligible',
+    TRADE_POSSIBLE_WITH_STANDARD_DUTY: 'API Verified: Trade Valid at Standard MFN Duty (FTA Not Eligible)',
+    TRADE_POSSIBLE_WITH_NON_PREFERENTIAL_DUTY: 'API Verified: Trade Valid at Standard MFN Duty',
+    TRADE_CONDITIONAL_ON_AUTHORIZATION: 'API Verified: Trade Valid Upon Required Licences / Conformity',
+    TRADE_PROHIBITED: 'API Blocked: Trade Prohibited Under Verified Regulation',
+    TRADE_STATUS_UNDETERMINED: 'API Partial: Additional Origin or Tariff Inputs Required',
+    REQUIRES_HUMAN_REVIEW: 'API Review Needed: Partial Regulatory Coverage',
+  }
+
+  const label = statusText[td.final_trade_decision] || td.final_trade_decision.replace(/_/g, ' ')
+  const tone: 'green' | 'amber' | 'rose' =
+    td.final_trade_decision === 'TRADE_PROHIBITED'
+      ? 'rose'
+      : td.final_trade_decision === 'TRADE_STATUS_UNDETERMINED' || td.final_trade_decision === 'REQUIRES_HUMAN_REVIEW'
+      ? 'amber'
+      : 'green'
+
+  return {
+    tone,
+    text: `${label} · ${exp} → ${jur} (HS ${hs}) · FTA: ${ftaPart} · MFN: ${mfn} | Pref: ${pref} · Est. Landed: ${landed} · KG: ${kgCount} nodes`,
+  }
+}
 
 function buildRagValidationPrompt(
   td: StructuredTradeAssessment | null,
@@ -39,20 +84,20 @@ function buildRagValidationPrompt(
     supplyCountry !== 'AUTO'
       ? `${COUNTRY_NAMES[supplyCountry] || supplyCountry} (${supplyCountry}) [supply override]`
       : Array.from(new Set((bomObj?.components || []).map((c) => c.country_of_origin).filter(Boolean))).join(', ') ||
-        'Per BOM components'
+        'Per selected BOM'
 
-  const permStatus = td?.trade_permissibility.status || 'UNKNOWN'
-  const permReason = td?.trade_permissibility.reason || 'Checked against active regulations'
+  const permStatus = (td?.trade_permissibility.status || 'UNKNOWN').replace(/_/g, ' ')
+  const permReason = td?.trade_permissibility.reason || 'Checked against active country regulations'
   const licences =
     td?.trade_permissibility.required_licences?.map((l) => `${l.licence} (${l.authority || l.country})`).join('; ') ||
-    'None identified in checked scope'
+    'None flagged in checked scope'
   const docs =
     td?.required_documents?.map((d) => `${d.document} (${d.country})`).slice(0, 8).join('; ') ||
-    'Standard Commercial Invoice, Packing List & Transport Document'
+    'Commercial Invoice, Packing List, Transport Document'
 
-  const agName = td?.fta_assessment.agreement || active?.agreement_id || 'No applicable FTA'
-  const ftaStatus = td?.fta_assessment.qualification_status || active?.outcome || 'UNKNOWN'
-  const ruleSummary = td?.fta_assessment.rule_summary || active?.rule_summary || 'See applicable agreement schedule'
+  const agName = td?.fta_assessment.agreement || active?.agreement_id || 'No applicable FTA (MFN applies)'
+  const ftaStatus = (td?.fta_assessment.qualification_status || active?.outcome || 'UNKNOWN').replace(/_/g, ' ')
+  const ruleSummary = td?.fta_assessment.rule_summary || active?.rule_summary || 'Standard MFN / applicable schedule'
   const rvcPct = td?.fta_assessment.calculated_qvc_percent ?? active?.rvc_result?.calculated_pct
   const reqPct = td?.fta_assessment.required_qvc_percent ?? active?.rvc_result?.threshold_pct
 
@@ -61,7 +106,7 @@ function buildRagValidationPrompt(
   const landed =
     td?.duty_assessment.estimated_landed_cost !== null && td?.duty_assessment.estimated_landed_cost !== undefined
       ? `${td.duty_assessment.estimated_landed_cost} ${td.duty_assessment.currency || ''}`.trim()
-      : 'Not computed'
+      : 'Not computed (provide EXW/customs value)'
 
   const altText =
     td?.alternative_scenarios && td.alternative_scenarios.length > 0
@@ -69,31 +114,27 @@ function buildRagValidationPrompt(
           .slice(0, 2)
           .map((s) => `${s.title || s.action}: ${s.projected_outcome || s.summary}`)
           .join(' | ')
-      : 'None required or N/A'
+      : 'No sourcing change needed or not applicable'
 
   return [
-    `Validate complete cross-border trade compliance, customs duties, Rules of Origin, and required regulatory clearances for:`,
-    `- Product: ${prod} (HS ${hs})`,
-    `- Exporting / Manufacturing Country: ${COUNTRY_NAMES[exp] || exp} (${exp})`,
-    `- Component Supply Origin(s): ${bomOrigins}`,
-    `- Importing / Destination Country: ${COUNTRY_NAMES[imp] || imp} (${imp}${jur !== imp ? `, Territory: ${jur}` : ''})`,
-    `- Assessment Date: ${date}`,
+    `[TARRIFIQ CORRIDOR AUDIT REQUEST]`,
+    `Corridor: ${COUNTRY_NAMES[exp] || exp} (${exp}) -> ${COUNTRY_NAMES[imp] || imp} (${jur}) | Date: ${date}`,
+    `Product: ${prod} (HS ${hs}) | Component Origins: ${bomOrigins}`,
     ``,
-    `Live API & Deterministic Compliance Findings to Verify:`,
-    `- Final Trade Decision: ${td?.final_trade_decision || active?.outcome || 'PENDING'}`,
-    `- Trade Permissibility: ${permStatus} — ${permReason}`,
-    `- Required Licences / Certifications: ${licences}`,
-    `- Required Customs Documents: ${docs}`,
-    `- FTA & Origin Rule (${agName}): ${ftaStatus} | Rule: ${ruleSummary}${
-      rvcPct !== null && rvcPct !== undefined ? ` | Calculated QVC/MaxNOM: ${rvcPct}% (Threshold: ${reqPct}%)` : ''
+    `[COUNTRY API & BOM FINDINGS]`,
+    `• Trade Permissibility: ${permStatus} (${permReason})`,
+    `• FTA & Origin Check (${agName}): ${ftaStatus} — Rule: ${ruleSummary}${
+      rvcPct !== null && rvcPct !== undefined ? ` (${rvcPct}% calculated vs ${reqPct}% required)` : ''
     }`,
-    `- Destination Tariffs & Landed Cost: MFN = ${mfn} | Preferential = ${pref} | Est. Landed Cost = ${landed}`,
-    `- Lawful Alternative Sourcing: ${altText}`,
+    `• Customs Tariffs & Value: MFN = ${mfn} | Preferential = ${pref} | Est. Landed Cost = ${landed}`,
+    `• Required Authorizations: ${licences}`,
+    `• Customs Documents: ${docs}`,
+    `• Lawful Sourcing Notes: ${altText}`,
     ``,
-    `Validation Tasks for Hybrid RAG + Knowledge Graph:`,
-    `1. Cross-check cited official government regulations, notifications, sanctions, and Product-Specific Rules of Origin in the legal corpus and Knowledge Graph.`,
-    `2. Verify every required import/export licence, conformity certificate (e.g. UKCA/CE/BIS/FCC/UN38.3), and customs document for ${exp} -> ${jur}.`,
-    `3. Confirm whether standard MFN-duty trade remains legally permitted if FTA qualification fails, and validate any minimum lawful sourcing changes needed.`,
+    `[HYBRID RAG + KNOWLEDGE GRAPH VERIFICATION TASKS]`,
+    `1. Verdict: State clearly whether this shipment is VALID, CONDITIONAL ON AUTHORIZATION, or NOT VALID (and explain why with official citations).`,
+    `2. Tariff & Rule Audit: Cross-check the exact MFN duty, ${agName} Product-Specific Rule, and ${exp} -> ${jur} restrictions in the legal corpus and Knowledge Graph.`,
+    `3. Continuity Plan: Confirm whether standard MFN-duty trade remains legally permitted if FTA origin qualification fails, and list mandatory licences/documents.`,
   ].join('\n')
 }
 
@@ -126,12 +167,13 @@ export const ComplianceReport: React.FC = () => {
   const [errMsg, setErrMsg] = useState<string | null>(null)
   const [showCorridors, setShowCorridors] = useState(false)
 
-  // Prompt-to-RAG validation state
+  // Prompt-to-RAG validation & Knowledge Graph state
   const [ragPrompt, setRagPrompt] = useState('')
   const [ragValidating, setRagValidating] = useState(false)
   const [ragResult, setRagResult] = useState<AIChatResponse | null>(null)
   const [ragErr, setRagErr] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [kgFallback, setKgFallback] = useState<{ nodes: GraphNode[]; edges: GraphEdge[]; paths: string[]; backend?: string } | null>(null)
 
   const bomFileRef = useRef<HTMLInputElement>(null)
 
@@ -282,6 +324,14 @@ export const ComplianceReport: React.FC = () => {
       setSelectedId(compRes.analysis_id)
       setActive(compRes)
       setTradeDecision(tdRes)
+      if (!tdRes.knowledge_graph_subgraph?.nodes?.length) {
+        api
+          .getCorridorGraph(exportingCountry, importingCountry, activeHs)
+          .then((g) => setKgFallback({ nodes: g.nodes, edges: g.edges, paths: g.qualification_paths || [], backend: g.backend }))
+          .catch(() => setKgFallback(null))
+      } else {
+        setKgFallback(null)
+      }
       const bomForPrompt = boms?.find((b) => b.bom_id === activeBomId) || selectedBomObj
       setRagPrompt(buildRagValidationPrompt(tdRes, compRes, supplyCountry, bomForPrompt))
     } catch (err) {
@@ -685,6 +735,27 @@ export const ComplianceReport: React.FC = () => {
         {errMsg && <div className="text-xs text-rose-300">{errMsg}</div>}
       </div>
 
+      {/* Prominent Green One-Line API Result Summary */}
+      {tradeDecision && (() => {
+        const line = formatOneLineApiSummary(tradeDecision)
+        const cls =
+          line.tone === 'rose'
+            ? 'bg-rose-500/15 border-rose-500/40 text-rose-200'
+            : line.tone === 'amber'
+            ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
+            : 'bg-emerald-500/15 border-emerald-500/45 text-emerald-300'
+        return (
+          <div className={`rounded-xl border px-4 py-2.5 flex items-center gap-2.5 text-xs font-medium ${cls}`}>
+            {line.tone === 'rose' ? (
+              <XCircle className="w-4 h-4 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            )}
+            <span className="truncate">{line.text}</span>
+          </div>
+        )
+      })()}
+
       {/* Generated Prompt-to-RAG Validation Studio */}
       {ragPrompt && (
         <div className="rounded-xl bg-gradient-to-br from-[#0f172a] via-[#0f172a] to-cyan-950/30 border border-cyan-500/40 p-5 space-y-4">
@@ -750,6 +821,46 @@ export const ComplianceReport: React.FC = () => {
                   <StatusBadge value={ragResult.trade_decision.final_trade_decision} />
                 )}
               </div>
+
+              {ragResult.validation_audit && (
+                <div
+                  className={`rounded-lg border p-3 space-y-2 ${
+                    ragResult.validation_audit.is_trade_valid === true
+                      ? 'bg-emerald-500/12 border-emerald-500/40 text-emerald-200'
+                      : ragResult.validation_audit.is_trade_valid === false
+                      ? 'bg-rose-500/12 border-rose-500/40 text-rose-200'
+                      : 'bg-amber-500/12 border-amber-500/40 text-amber-200'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+                      {ragResult.validation_audit.is_trade_valid === false ? (
+                        <XCircle className="w-4 h-4 shrink-0" />
+                      ) : (
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      )}
+                      <span>{ragResult.validation_audit.label}</span>
+                    </div>
+                    <span className="text-[11px] font-mono opacity-80">
+                      {ragResult.validation_audit.rag_chunks_count} RAG chunks · {ragResult.validation_audit.kg_nodes_count} KG nodes · {ragResult.validation_audit.kg_paths_count} paths
+                    </span>
+                  </div>
+                  <p className="text-xs opacity-90">{ragResult.validation_audit.summary}</p>
+                  {ragResult.validation_audit.checks?.length > 0 && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1.5 pt-1">
+                      {ragResult.validation_audit.checks.map((chk, idx) => (
+                        <div key={idx} className="rounded bg-slate-950/75 border border-slate-800 px-2.5 py-1.5 text-[11px] text-slate-200">
+                          <div className="flex items-center justify-between gap-1 font-semibold text-cyan-300">
+                            <span className="truncate">{chk.field}</span>
+                            <span className="text-[10px] font-mono px-1 rounded bg-slate-900">{chk.status}</span>
+                          </div>
+                          <div className="text-slate-300 mt-0.5 line-clamp-2">{chk.detail}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <MarkdownBlock content={ragResult.answer} />
 
@@ -860,6 +971,18 @@ export const ComplianceReport: React.FC = () => {
             )}
           </div>
         </div>
+      )}
+
+      {/* Embedded Knowledge Graph Diagram for Active Trade Corridor & Product */}
+      {tradeDecision && (
+        <KnowledgeGraphDiagram
+          nodes={tradeDecision.knowledge_graph_subgraph?.nodes?.length ? tradeDecision.knowledge_graph_subgraph.nodes : kgFallback?.nodes || []}
+          edges={tradeDecision.knowledge_graph_subgraph?.edges?.length ? tradeDecision.knowledge_graph_subgraph.edges : kgFallback?.edges || []}
+          paths={tradeDecision.knowledge_graph_paths?.length ? tradeDecision.knowledge_graph_paths : kgFallback?.paths || []}
+          backend={tradeDecision.knowledge_graph_subgraph?.backend || kgFallback?.backend || 'embedded_fallback'}
+          title={`Knowledge Graph Diagram — ${tradeDecision.product.name} (${tradeDecision.trade_corridor.export_country} → ${tradeDecision.trade_corridor.import_jurisdiction || tradeDecision.trade_corridor.import_country})`}
+          heightPx={430}
+        />
       )}
 
       {/* Detailed Traceable Report */}

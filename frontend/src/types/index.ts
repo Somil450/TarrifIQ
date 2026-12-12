@@ -551,12 +551,31 @@ export interface StructuredTradeAssessment {
   legal_disclaimer?: string
 }
 
+export interface ValidationAuditCheck {
+  field: string
+  status: 'VERIFIED' | 'CONDITIONAL' | 'FAILED' | 'UNVERIFIED' | string
+  detail: string
+}
+
+export interface ValidationAudit {
+  verdict: string
+  label: string
+  is_trade_valid: boolean | null
+  summary: string
+  final_trade_decision?: string
+  rag_chunks_count: number
+  kg_paths_count: number
+  kg_nodes_count: number
+  checks: ValidationAuditCheck[]
+}
+
 export interface AIChatResponse {
   session_id: string
   run_id: string
   model_used?: string
   intent?: string
   answer: string
+  validation_audit?: ValidationAudit | null
   trade_decision?: StructuredTradeAssessment | null
   rag_citations: Array<{
     document_id?: string

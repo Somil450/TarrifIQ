@@ -563,14 +563,135 @@ class TradeAgentOrchestrator:
             )
             answer = res.get("content", "").strip()
             answer = re.sub(r"\*\*?\[\]\*\*?", "None required in checked scope", answer)
+            if td and ((td.get("fta_assessment") or {}).get("agreement_id") == "UK_INDIA_CETA"):
+                answer = re.sub(r"\bCEFTA\b", "UK-India CETA", answer)
             if not answer:
                 answer = self._deterministic_fallback_summary(td)
         except Exception as exc:
             answer = self._deterministic_fallback_summary(td) + f"\n\n*(LLM synthesis fallback: {exc})*"
 
+        audit = self._build_validation_audit(td, rag_chunks, kg)
         return {
             "answer_markdown": answer,
+            "validation_audit": audit,
             "decision_trace": self._trace(state, "13.evidence_response", "synthesized grounded response", t0),
+        }
+
+    @staticmethod
+    def _build_validation_audit(
+        td: Optional[Dict[str, Any]],
+        rag_chunks: List[Dict[str, Any]],
+        kg: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """Build a 100% deterministic, evidence-backed VALID / NOT VALID audit summary."""
+        if not td:
+            return {
+                "verdict": "INSUFFICIENT_DATA",
+                "label": "UNVERIFIED — INSUFFICIENT DATA",
+                "is_trade_valid": None,
+                "summary": "Deterministic compliance data was unavailable; cannot mark this trade corridor as valid.",
+                "rag_chunks_count": len(rag_chunks),
+                "kg_paths_count": len(kg.get("qualification_paths") or []),
+                "kg_nodes_count": len(kg.get("nodes") or []),
+                "checks": [],
+            }
+
+        decision = td.get("final_trade_decision") or "TRADE_STATUS_UNDETERMINED"
+        perm = td.get("trade_permissibility") or {}
+        fta = td.get("fta_assessment") or {}
+        duty = td.get("duty_assessment") or {}
+        prod = td.get("product") or {}
+        corr = td.get("trade_corridor") or {}
+
+        verdict_map = {
+            "TRADE_POSSIBLE_WITH_PREFERENTIAL_DUTY": (
+                "VALID_CONFIRMED",
+                "VALID — TRADE PERMITTED & FTA ELIGIBLE",
+                True,
+                "Corridor, tariff classification, permissibility, and FTA origin rules are verified.",
+            ),
+            "TRADE_POSSIBLE_WITH_STANDARD_DUTY": (
+                "VALID_NON_PREFERENTIAL",
+                "VALID — TRADE PERMITTED AT STANDARD MFN DUTY (FTA NOT ELIGIBLE)",
+                True,
+                "Trade is legally permitted within checked scope at standard MFN duty; preferential FTA qualification did not pass.",
+            ),
+            "TRADE_POSSIBLE_WITH_NON_PREFERENTIAL_DUTY": (
+                "VALID_NON_PREFERENTIAL",
+                "VALID — TRADE PERMITTED AT STANDARD MFN DUTY (NO APPLICABLE FTA)",
+                True,
+                "Trade is legally permitted within checked scope under standard MFN duty.",
+            ),
+            "TRADE_CONDITIONAL_ON_AUTHORIZATION": (
+                "CONDITIONAL_VALID",
+                "CONDITIONAL — VALID ONLY WITH REQUIRED LICENCES / CERTIFICATIONS",
+                None,
+                "No prohibition or sanction matched, but shipment is invalid without mandatory import/export conformity licences.",
+            ),
+            "TRADE_PROHIBITED": (
+                "NOT_VALID",
+                "NOT VALID — TRADE PROHIBITED",
+                False,
+                "Applicable verified prohibition/sanction blocks this trade; customs duty payment cannot override a ban.",
+            ),
+            "REQUIRES_HUMAN_REVIEW": (
+                "REQUIRES_HUMAN_REVIEW",
+                "REQUIRES HUMAN REVIEW — PARTIAL OR CONFLICTING EVIDENCE",
+                None,
+                "Mandatory legal coverage or product-specific origin/tariff data is incomplete or requires licensed review.",
+            ),
+        }
+        verdict, label, is_valid, summary = verdict_map.get(
+            decision,
+            (
+                "INSUFFICIENT_DATA",
+                "INSUFFICIENT DATA — CANNOT VALIDATE COMPLETELY",
+                None,
+                "Missing mandatory corridor, BOM, origin, or tariff schedule inputs prevent full validation.",
+            ),
+        )
+
+        lic_count = len(perm.get("required_licences") or [])
+        checks = [
+            {
+                "field": "Corridor & HS Classification",
+                "status": "VERIFIED" if prod.get("hs_code") and corr.get("export_country") and corr.get("import_country") else "UNVERIFIED",
+                "detail": f"{corr.get('export_country')} -> {corr.get('import_jurisdiction') or corr.get('import_country')} · HS {prod.get('hs_code')} ({prod.get('name')})",
+            },
+            {
+                "field": "Trade Permissibility & Sanctions",
+                "status": "FAILED" if perm.get("status") == "PROHIBITED" else ("CONDITIONAL" if lic_count > 0 or perm.get("status") == "RESTRICTED_LICENCE_REQUIRED" else "VERIFIED"),
+                "detail": f"{perm.get('status')} — {perm.get('reason') or 'Checked against loaded trade regulations & sanctions.'}",
+            },
+            {
+                "field": "FTA & Rules of Origin",
+                "status": "VERIFIED" if fta.get("qualification_status") == "ELIGIBLE" else ("FAILED" if fta.get("qualification_status") == "NOT_ELIGIBLE" else "CONDITIONAL"),
+                "detail": f"{fta.get('agreement') or 'No applicable FTA'}: {fta.get('qualification_status')}"
+                + (f" ({fta.get('calculated_qvc_percent')}% vs {fta.get('required_qvc_percent')}% threshold)" if fta.get("calculated_qvc_percent") is not None else ""),
+            },
+            {
+                "field": "Destination MFN & Landed Cost",
+                "status": "VERIFIED" if duty.get("mfn_rate_text") else "UNVERIFIED",
+                "detail": f"MFN {duty.get('mfn_rate_text') or 'Unavailable'} | Preferential {duty.get('preferential_rate_text') or 'N/A'}"
+                + (f" | Est. Landed {duty.get('estimated_landed_cost')} {duty.get('currency', '')}" if duty.get("estimated_landed_cost") is not None else ""),
+            },
+            {
+                "field": "Hybrid RAG & Knowledge Graph Proof",
+                "status": "VERIFIED" if rag_chunks or (kg.get("nodes") or []) else "UNVERIFIED",
+                "detail": f"{len(rag_chunks)} legal RAG chunks · {len(kg.get('nodes') or [])} KG nodes · {len(kg.get('qualification_paths') or [])} reasoning paths",
+            },
+        ]
+
+        return {
+            "verdict": verdict,
+            "label": label,
+            "is_trade_valid": is_valid,
+            "summary": summary,
+            "final_trade_decision": decision,
+            "rag_chunks_count": len(rag_chunks),
+            "kg_paths_count": len(kg.get("qualification_paths") or []),
+            "kg_nodes_count": len(kg.get("nodes") or []),
+            "checks": checks,
         }
 
     @staticmethod
@@ -672,6 +793,7 @@ class TradeAgentOrchestrator:
             "model_used": final_state.get("model_used"),
             "intent": final_state.get("intent"),
             "answer": answer,
+            "validation_audit": final_state.get("validation_audit"),
             "trade_decision": td,
             "rag_citations": [
                 {

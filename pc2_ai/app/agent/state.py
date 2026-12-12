@@ -43,6 +43,7 @@ class AgentState(TypedDict, total=False):
 
     # Audit & response
     decision_trace: List[Dict[str, Any]]
+    validation_audit: Optional[Dict[str, Any]]
     answer_markdown: str
     model_used: str
     error: Optional[str]

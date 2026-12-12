@@ -19,12 +19,14 @@ import { useAsync } from '../hooks/useAsync'
 import { aiApi, api } from '../services/api'
 import { StatusBadge } from '../components/common/StatusBadge'
 import { MarkdownBlock } from '../components/common/MarkdownBlock'
-import type { AIChatResponse, StructuredTradeAssessment } from '../types'
+import { KnowledgeGraphDiagram } from '../components/common/KnowledgeGraphDiagram'
+import type { AIChatResponse, StructuredTradeAssessment, ValidationAudit } from '../types'
 
 interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
   structured?: StructuredTradeAssessment | null
+  validation_audit?: ValidationAudit | null
   citations?: AIChatResponse['rag_citations']
   trace?: AIChatResponse['decision_trace']
   model_used?: string
@@ -47,23 +49,6 @@ const DECISION_BANNER: Record<string, string> = {
   TRADE_PROHIBITED: 'border-rose-500/50 bg-rose-500/15 text-rose-200',
   TRADE_STATUS_UNDETERMINED: 'border-slate-600/50 bg-slate-800/70 text-slate-200',
   REQUIRES_HUMAN_REVIEW: 'border-sky-500/40 bg-sky-500/10 text-sky-200',
-}
-
-const NODE_COLORS: Record<string, string> = {
-  Product: '#06b6d4',
-  BOM: '#0ea5e9',
-  Component: '#f59e0b',
-  Country: '#3b82f6',
-  HSCode: '#14b8a6',
-  TradeAgreement: '#10b981',
-  RulesOfOrigin: '#f43f5e',
-  TradeRestriction: '#fb923c',
-  ProhibitedProduct: '#ef4444',
-  ImportLicence: '#eab308',
-  ExportLicence: '#eab308',
-  TariffRate: '#38bdf8',
-  LegalDocument: '#64748b',
-  AdditionalDuty: '#a855f7',
 }
 
 export const AICopilot: React.FC = () => {
@@ -202,6 +187,7 @@ export const AICopilot: React.FC = () => {
           role: 'assistant',
           content: finalPayload!.answer,
           structured: finalPayload!.trade_decision,
+          validation_audit: finalPayload!.validation_audit,
           citations: finalPayload!.rag_citations,
           trace: finalPayload!.decision_trace,
           model_used: finalPayload!.model_used,
@@ -294,33 +280,6 @@ export const AICopilot: React.FC = () => {
     a.click()
     URL.revokeObjectURL(url)
   }
-
-  // Layout subgraph SVG coordinates
-  const graphLayout = useMemo(() => {
-    const nodes = activeAssessment?.knowledge_graph_subgraph?.nodes.slice(0, 40) || []
-    const edges = activeAssessment?.knowledge_graph_subgraph?.edges || []
-    const width = 760
-    const height = 340
-    const coords: Record<string, { x: number; y: number }> = {}
-    const groups: Record<string, typeof nodes> = {}
-    nodes.forEach((n) => {
-      groups[n.label] = groups[n.label] || []
-      groups[n.label].push(n)
-    })
-    const labels = Object.keys(groups)
-    labels.forEach((lbl, gIdx) => {
-      const list = groups[lbl]
-      const x = 70 + ((gIdx % 5) / 4) * (width - 140)
-      list.forEach((n, idx) => {
-        const yBase = gIdx >= 5 ? height * 0.65 : height * 0.3
-        const yOffset = (idx - (list.length - 1) / 2) * 34
-        coords[n.id] = { x: Math.max(40, Math.min(width - 40, x)), y: Math.max(30, Math.min(height - 30, yBase + yOffset)) }
-      })
-    })
-    const visibleIds = new Set(nodes.map((n) => n.id))
-    const visibleEdges = edges.filter((e) => visibleIds.has(e.source) && visibleIds.has(e.target))
-    return { nodes, edges: visibleEdges, coords, width, height }
-  }, [activeAssessment])
 
   return (
     <div className="space-y-6">
@@ -523,6 +482,19 @@ export const AICopilot: React.FC = () => {
                   <span>{m.role === 'user' ? 'You' : `TarrifIQ AI (${m.model_used || 'Qwen'})`}</span>
                   {m.structured && <StatusBadge value={m.structured.final_trade_decision} />}
                 </div>
+                {m.validation_audit && (
+                  <div
+                    className={`mb-2 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold border ${
+                      m.validation_audit.is_trade_valid === true
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        : m.validation_audit.is_trade_valid === false
+                        ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                        : 'bg-amber-500/15 border-amber-500/40 text-amber-200'
+                    }`}
+                  >
+                    {m.validation_audit.label}
+                  </div>
+                )}
                 {m.role === 'assistant' ? (
                   <MarkdownBlock content={m.content} />
                 ) : (
@@ -796,42 +768,14 @@ export const AICopilot: React.FC = () => {
               )}
 
               {activeTab === 'graph' && (
-                <div className="space-y-3">
-                  <div className="rounded-lg bg-slate-950 border border-slate-800 p-2 overflow-x-auto">
-                    <svg width={graphLayout.width} height={graphLayout.height} className="mx-auto">
-                      {graphLayout.edges.map((e, i) => {
-                        const s = graphLayout.coords[e.source]
-                        const t = graphLayout.coords[e.target]
-                        if (!s || !t) return null
-                        return (
-                          <g key={i}>
-                            <line x1={s.x} y1={s.y} x2={t.x} y2={t.y} stroke="#334155" strokeWidth={1.2} />
-                          </g>
-                        )
-                      })}
-                      {graphLayout.nodes.map((n) => {
-                        const pos = graphLayout.coords[n.id]
-                        if (!pos) return null
-                        const color = NODE_COLORS[n.label] || '#64748b'
-                        const labelTxt = String(n.properties?.name || n.properties?.title || n.properties?.code || n.properties?.iso2 || n.id).slice(0, 18)
-                        return (
-                          <g key={n.id}>
-                            <circle cx={pos.x} cy={pos.y} r={10} fill={color} fillOpacity={0.85} stroke="#0f172a" strokeWidth={2} />
-                            <text x={pos.x} y={pos.y + 20} textAnchor="middle" fill="#cbd5e1" fontSize="9">
-                              {labelTxt}
-                            </text>
-                          </g>
-                        )
-                      })}
-                    </svg>
-                  </div>
-                  <div className="rounded-lg bg-slate-900/70 border border-slate-800 p-3 space-y-1 max-h-48 overflow-y-auto">
-                    <div className="text-xs font-medium text-slate-200">Multi-Hop Evidence Paths</div>
-                    {activeAssessment.knowledge_graph_paths.map((p, i) => (
-                      <div key={i} className="text-xs text-slate-300 font-mono">• {p}</div>
-                    ))}
-                  </div>
-                </div>
+                <KnowledgeGraphDiagram
+                  nodes={activeAssessment.knowledge_graph_subgraph?.nodes || []}
+                  edges={activeAssessment.knowledge_graph_subgraph?.edges || []}
+                  paths={activeAssessment.knowledge_graph_paths || []}
+                  backend={activeAssessment.knowledge_graph_subgraph?.backend || 'embedded_fallback'}
+                  title={`Trade Subgraph (${activeAssessment.trade_corridor.export_country} → ${activeAssessment.trade_corridor.import_country} · HS ${activeAssessment.product.hs_code})`}
+                  heightPx={400}
+                />
               )}
 
               {activeTab === 'evidence' && (

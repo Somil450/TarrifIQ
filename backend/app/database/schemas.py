@@ -617,6 +617,8 @@ class StructuredTradeAssessmentOut(BaseModel):
     missing_information: List[str] = Field(default_factory=list)
     alternative_scenarios: List[Dict[str, Any]] = Field(default_factory=list)
     knowledge_graph_paths: List[str] = Field(default_factory=list)
+    knowledge_graph_subgraph: Dict[str, Any] = Field(default_factory=dict)
+    sourcing_optimization_summary: Optional[Dict[str, Any]] = None
     calculation_trace: List[Dict[str, Any]] = Field(default_factory=list)
     legal_evidence: List[Dict[str, Any]] = Field(default_factory=list)
     assessment_limitations: List[str] = Field(default_factory=list)
