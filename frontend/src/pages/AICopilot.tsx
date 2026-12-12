@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
-  Bot,
+  Terminal,
   Send,
   Upload,
   FileText,
@@ -9,8 +9,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   Scale,
-  Share2,
-  Sparkles,
   RefreshCw,
   GitBranch,
   ExternalLink,
@@ -283,52 +281,54 @@ export const AICopilot: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-100 tracking-tight flex items-center gap-2.5">
-            <Sparkles className="w-6 h-6 text-cyan-400" />
+          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+            01 // Conversational Trade Decision Workbench
+          </div>
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-zinc-50 mt-1">
             AI Trade Decision Copilot
           </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Local Ollama ({aiHealth?.ollama?.chat_model || 'Qwen'}) + Hybrid RAG ({aiHealth?.vector_store?.chunks_indexed ?? '—'} chunks) + Knowledge Graph + Deterministic Compliance Engine
+          <p className="text-sm text-zinc-400 mt-1">
+            Local Ollama ({aiHealth?.ollama?.chat_model || 'Qwen'}) · Hybrid RAG ({aiHealth?.vector_store?.chunks_indexed ?? '—'} chunks) · Knowledge Graph · Deterministic Engine
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 text-xs text-slate-300 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 cursor-pointer">
+          <label className="flex items-center gap-1.5 text-xs text-zinc-300 bg-[#0e1014] border border-white/[0.08] rounded px-2.5 py-1.5 cursor-pointer">
             <input
               type="checkbox"
               checked={lockFiltersToChat}
               onChange={(e) => setLockFiltersToChat(e.target.checked)}
-              className="rounded border-slate-600 bg-slate-800 text-cyan-500"
+              className="rounded border-zinc-600 bg-zinc-900 text-emerald-500"
             />
-            <span>Lock filters to chat</span>
+            <span>Lock filters</span>
           </label>
           <input ref={bomUploadRef} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={handleBomUpload} />
           <input ref={pdfUploadRef} type="file" accept=".pdf,.html,.txt" className="hidden" onChange={handlePdfUpload} />
           <button
             onClick={() => bomUploadRef.current?.click()}
-            className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-200 flex items-center gap-1.5"
+            className="px-3 py-1.5 rounded bg-[#0e1014] hover:bg-white/[0.06] border border-white/[0.08] text-xs text-zinc-200 flex items-center gap-1.5 transition-colors"
           >
-            <Upload className="w-3.5 h-3.5 text-cyan-400" /> Upload BOM (CSV/XLSX)
+            <Upload className="w-3.5 h-3.5 text-zinc-400" /> Upload BOM
           </button>
           <button
             onClick={() => pdfUploadRef.current?.click()}
-            className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-200 flex items-center gap-1.5"
+            className="px-3 py-1.5 rounded bg-[#0e1014] hover:bg-white/[0.06] border border-white/[0.08] text-xs text-zinc-200 flex items-center gap-1.5 transition-colors"
           >
-            <FileText className="w-3.5 h-3.5 text-teal-400" /> Index Legal PDF
+            <FileText className="w-3.5 h-3.5 text-zinc-400" /> Index Legal PDF
           </button>
         </div>
       </div>
 
       {uploadStatus && (
-        <div className="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-xs text-cyan-200 flex items-center justify-between">
+        <div className="rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 font-mono text-xs text-emerald-300 flex items-center justify-between">
           <span>{uploadStatus}</span>
-          <button onClick={() => setUploadStatus(null)} className="text-cyan-400 hover:underline">Dismiss</button>
+          <button onClick={() => setUploadStatus(null)} className="text-emerald-400 hover:underline">Dismiss</button>
         </div>
       )}
 
       {/* Context Controls */}
-      <div className="rounded-xl bg-[#0f172a] border border-slate-800/90 p-4 grid grid-cols-2 md:grid-cols-6 gap-3">
+      <div className="rounded-lg bg-[#0c0e12] border border-white/[0.08] p-4 grid grid-cols-2 md:grid-cols-6 gap-3">
         <div>
           <label className="block text-[11px] uppercase text-slate-400 mb-1">Export Country</label>
           <select
@@ -419,7 +419,7 @@ export const AICopilot: React.FC = () => {
             <button
               onClick={handleRunDeterministicDirect}
               title="Run deterministic assessment without LLM"
-              className="px-2.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-xs font-medium text-white shrink-0"
+              className="px-3 py-1.5 rounded bg-zinc-100 hover:bg-white text-xs font-semibold text-zinc-950 shrink-0 transition-colors"
             >
               Run
             </button>
@@ -430,11 +430,11 @@ export const AICopilot: React.FC = () => {
       {/* Main Split: Left Chat + Right Decision Dashboard */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Chat Panel */}
-        <div className="lg:col-span-5 rounded-xl bg-[#0f172a] border border-slate-800/90 flex flex-col h-[680px]">
-          <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-200">
-              <Bot className="w-4 h-4 text-cyan-400" />
-              <span>Trade Copilot Chat</span>
+        <div className="lg:col-span-5 rounded-lg bg-[#0c0e12] border border-white/[0.08] flex flex-col h-[700px] overflow-hidden">
+          <div className="px-4 py-3 border-b border-white/[0.08] bg-[#0e1015] flex items-center justify-between">
+            <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.1em] text-zinc-200">
+              <Terminal className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Copilot Console</span>
             </div>
             {sessionId && (
               <button
@@ -442,9 +442,9 @@ export const AICopilot: React.FC = () => {
                   setSessionId(undefined)
                   setMessages([])
                 }}
-                className="text-[11px] text-slate-400 hover:text-slate-200"
+                className="font-mono text-[10px] uppercase text-zinc-400 hover:text-zinc-100"
               >
-                New Session
+                Reset
               </button>
             )}
           </div>
@@ -452,15 +452,15 @@ export const AICopilot: React.FC = () => {
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {messages.length === 0 && (
               <div className="space-y-3">
-                <p className="text-xs text-slate-400">
-                  Ask a cross-border trade, customs duty, Rules of Origin, licensing, or sourcing optimization question:
+                <p className="text-xs text-zinc-400">
+                  Query bilateral trade permissibility, Rules of Origin qualification, customs duties, or lawful sourcing alternatives:
                 </p>
                 <div className="space-y-2">
                   {SUGGESTED_QUESTIONS.map((q) => (
                     <button
                       key={q}
                       onClick={() => void handleSend(q)}
-                      className="w-full text-left text-xs p-2.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 transition-colors"
+                      className="w-full text-left text-xs p-3 rounded bg-[#111318] hover:bg-white/[0.05] border border-white/[0.08] text-zinc-300 transition-colors"
                     >
                       {q}
                     </button>
@@ -472,24 +472,24 @@ export const AICopilot: React.FC = () => {
             {messages.map((m, idx) => (
               <div
                 key={idx}
-                className={`rounded-xl p-3 text-xs leading-relaxed ${
+                className={`rounded-md p-3.5 text-xs leading-relaxed ${
                   m.role === 'user'
-                    ? 'bg-cyan-500/15 border border-cyan-500/30 text-slate-100 ml-6'
-                    : 'bg-slate-900/90 border border-slate-800 text-slate-200 mr-4'
+                    ? 'bg-[#141820] border border-white/[0.12] text-zinc-100 ml-6'
+                    : 'bg-[#090a0d] border border-white/[0.08] text-zinc-200 mr-4'
                 }`}
               >
-                <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400 mb-1.5">
-                  <span>{m.role === 'user' ? 'You' : `TarrifIQ AI (${m.model_used || 'Qwen'})`}</span>
+                <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-zinc-500 mb-1.5">
+                  <span>{m.role === 'user' ? 'User Prompt' : `TarrifIQ · ${m.model_used || 'Qwen'}`}</span>
                   {m.structured && <StatusBadge value={m.structured.final_trade_decision} />}
                 </div>
                 {m.validation_audit && (
                   <div
-                    className={`mb-2 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold border ${
+                    className={`mb-2 rounded px-2.5 py-1.5 font-mono text-[10px] font-semibold border ${
                       m.validation_audit.is_trade_valid === true
-                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        ? 'bg-emerald-500/12 border-emerald-500/40 text-emerald-300'
                         : m.validation_audit.is_trade_valid === false
-                        ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
-                        : 'bg-amber-500/15 border-amber-500/40 text-amber-200'
+                        ? 'bg-rose-500/12 border-rose-500/40 text-rose-300'
+                        : 'bg-amber-500/12 border-amber-500/40 text-amber-200'
                     }`}
                   >
                     {m.validation_audit.label}
@@ -504,25 +504,25 @@ export const AICopilot: React.FC = () => {
             ))}
 
             {sending && (
-              <div className="rounded-lg bg-slate-900/80 border border-cyan-500/30 p-3 text-xs text-cyan-300 flex items-center gap-2">
+              <div className="rounded bg-[#111318] border border-emerald-500/30 p-3 font-mono text-[11px] text-emerald-300 flex items-center gap-2">
                 <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
-                <span>{streamStage || 'Processing...'}</span>
+                <span>{streamStage || 'Running pipeline...'}</span>
               </div>
             )}
           </div>
 
-          <div className="p-3 border-t border-slate-800 flex gap-2">
+          <div className="p-3 border-t border-white/[0.08] bg-[#0e1015] flex gap-2">
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && void handleSend()}
               placeholder="Ask about export permissibility, FTA eligibility, duties, or sourcing..."
-              className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
+              className="flex-1 bg-[#07080a] border border-white/[0.1] rounded px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
             />
             <button
               onClick={() => void handleSend()}
               disabled={sending || !input.trim()}
-              className="px-3.5 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white text-xs font-medium flex items-center gap-1.5"
+              className="px-3.5 py-2 rounded bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 text-xs font-semibold flex items-center gap-1.5 transition-colors"
             >
               <Send className="w-3.5 h-3.5" /> Ask
             </button>
@@ -532,16 +532,15 @@ export const AICopilot: React.FC = () => {
         {/* Right Structured Trade Decision Dashboard */}
         <div className="lg:col-span-7 space-y-4">
           {!activeAssessment ? (
-            <div className="rounded-xl bg-[#0f172a] border border-slate-800/90 p-8 text-center space-y-3 h-[680px] flex flex-col items-center justify-center">
-              <Scale className="w-10 h-10 text-cyan-400/70" />
-              <div className="text-sm font-medium text-slate-200">No Active Trade Assessment Yet</div>
-              <p className="text-xs text-slate-400 max-w-md">
-                Ask a question in the Trade Copilot chat or click <strong>Run</strong> above to evaluate Trade Permissibility,
-                FTA Rules of Origin, Customs Duties, Lawful Alternative Sourcing, and Knowledge Graph Evidence Paths.
+            <div className="rounded-lg bg-[#0c0e12] border border-white/[0.08] p-8 text-center space-y-3 h-[700px] flex flex-col items-center justify-center">
+              <Scale className="w-9 h-9 text-zinc-600 stroke-[1.5]" />
+              <div className="font-display text-sm font-medium text-zinc-200">No Active Trade Assessment</div>
+              <p className="text-xs text-zinc-500 max-w-md">
+                Ask a trade query or click Run above to evaluate Permissibility, FTA Rules of Origin, Customs Duties, and Knowledge Graph Topology.
               </p>
             </div>
           ) : (
-            <div className="rounded-xl bg-[#0f172a] border border-slate-800/90 p-5 space-y-4 min-h-[680px]">
+            <div className="rounded-lg bg-[#0c0e12] border border-white/[0.08] p-5 space-y-4 min-h-[700px]">
               {/* Top Decision Banner */}
               <div
                 className={`rounded-xl border p-4 flex flex-wrap items-center justify-between gap-3 ${
@@ -602,20 +601,20 @@ export const AICopilot: React.FC = () => {
               </div>
 
               {/* Tabs */}
-              <div className="flex flex-wrap gap-2 border-b border-slate-800 pb-2">
+              <div className="flex flex-wrap gap-1.5 border-b border-white/[0.08] pb-2.5">
                 {[
-                  { id: 'overview', label: 'Duty & Landed Cost' },
-                  { id: 'qualification', label: 'Qualification & Alternative Sourcing' },
-                  { id: 'graph', label: `Knowledge Graph (${activeAssessment.knowledge_graph_paths.length})` },
-                  { id: 'evidence', label: `Evidence & Trace (${activeAssessment.legal_evidence.length})` },
+                  { id: 'overview', label: '01 Duty & Landed Cost' },
+                  { id: 'qualification', label: '02 Rules & Sourcing' },
+                  { id: 'graph', label: `03 Knowledge Graph (${activeAssessment.knowledge_graph_paths.length})` },
+                  { id: 'evidence', label: `04 Evidence (${activeAssessment.legal_evidence.length})` },
                 ].map((t) => (
                   <button
                     key={t.id}
                     onClick={() => setActiveTab(t.id as any)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium ${
+                    className={`px-3 py-1.5 rounded font-mono text-[11px] transition-colors ${
                       activeTab === t.id
-                        ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
-                        : 'text-slate-400 hover:text-slate-200 bg-slate-900/60 border border-transparent'
+                        ? 'bg-zinc-100 text-zinc-950 font-semibold'
+                        : 'text-zinc-400 hover:text-zinc-100 bg-[#111318] border border-white/[0.07]'
                     }`}
                   >
                     {t.label}

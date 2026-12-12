@@ -25,7 +25,7 @@ function renderInline(text: string): React.ReactNode[] {
       parts.push(
         <code
           key={key++}
-          className="px-1.5 py-0.5 rounded bg-slate-800/90 border border-slate-700/80 text-cyan-300 font-mono text-[11px]"
+          className="px-1.5 py-0.5 rounded bg-zinc-900 border border-white/10 text-emerald-300 font-mono text-[11px]"
         >
           {inner}
         </code>,
@@ -55,7 +55,7 @@ export function MarkdownBlock({ content }: { content: string }) {
     }
 
     if (/^---+$/.test(trimmed)) {
-      blocks.push(<hr key={key++} className="border-slate-800 my-2.5" />)
+      blocks.push(<hr key={key++} className="border-white/[0.08] my-3" />)
       i += 1
       continue
     }
@@ -70,8 +70,8 @@ export function MarkdownBlock({ content }: { content: string }) {
           key={key++}
           className={
             level <= 2
-              ? 'text-[13px] font-semibold text-cyan-300 border-b border-slate-800/90 pb-1 pt-2 first:pt-0'
-              : 'text-xs font-semibold text-teal-300 tracking-wide pt-2 first:pt-0'
+              ? 'font-display text-[13px] font-semibold text-zinc-100 border-b border-white/[0.08] pb-1.5 pt-2.5 first:pt-0'
+              : 'font-mono text-[11px] uppercase tracking-[0.08em] font-semibold text-emerald-400 pt-2.5 first:pt-0'
           }
         >
           {renderInline(title)}

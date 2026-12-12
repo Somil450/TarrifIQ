@@ -4,27 +4,68 @@
 
 @layer base {
   body {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    background-color: #090e1a;
-    color: #e2e8f0;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: #07080a;
+    color: #f4f4f5;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+    letter-spacing: -0.025em;
   }
 
   code, pre, .font-mono {
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  input, select, textarea {
+    color-scheme: dark;
   }
 }
 
+.bg-architectural-grid {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Precision hairline panel defaults across secondary pages */
+.studio-panel {
+  background-color: #0c0e12;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.5rem;
+}
+
+.studio-surface {
+  background-color: #111318;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 0.375rem;
+}
+
+/* Harmonize secondary pages cleanly into Carbon-Obsidian hairline palette */
+.bg-\[\#0f172a\] {
+  background-color: #0c0e12;
+}
+.border-slate-800\/90,
+.border-slate-800 {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0b1120;
+  background: #07080a;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
-  border-radius: 4px;
+  background: #27272a;
+  border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #3f3f46;
 }

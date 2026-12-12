@@ -10,13 +10,13 @@ import {
   AlertTriangle,
   Globe2,
   Upload,
-  Sparkles,
+  Terminal,
   Copy,
   Check,
-  Bot,
   RefreshCw,
   CheckCircle2,
   XCircle,
+  ArrowRight,
 } from 'lucide-react'
 import { useAsync } from '../hooks/useAsync'
 import { aiApi, api } from '../services/api'
@@ -452,30 +452,33 @@ export const ComplianceReport: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-100 tracking-tight">
-            Trade Corridor API Runner, Compliance Analyzer &amp; RAG Validator
+          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+            01 // Bilateral Compliance &amp; RAG Audit Studio
+          </div>
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-zinc-50 mt-1">
+            FTA &amp; Customs Decision Engine
           </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Select manufacturing country, component supply origin, and destination country, upload a BOM, run live government APIs, and generate a structured RAG verification prompt.
+          <p className="text-sm text-zinc-400 mt-1">
+            Execute deterministic country tariff APIs, compose audit prompts, verify against Hybrid RAG &amp; Qwen, and inspect Knowledge Graph topology.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setShowCorridors((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-cyan-300"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#0e1014] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-medium text-zinc-200 transition-colors"
           >
-            <Globe2 className="w-4 h-4" />
+            <Globe2 className="w-3.5 h-3.5 text-emerald-400" />
             <span>12-Corridor Matrix</span>
           </button>
           {(tradeDecision || active) && (
             <button
               onClick={downloadJsonReport}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#0e1014] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-medium text-zinc-200 transition-colors"
             >
-              <Download className="w-4 h-4 text-cyan-400" />
-              Export JSON
+              <Download className="w-3.5 h-3.5 text-zinc-400" />
+              <span>JSON</span>
             </button>
           )}
           {tradeDecision && (
@@ -483,10 +486,10 @@ export const ComplianceReport: React.FC = () => {
               href={api.downloadAssessmentPdfUrl(tradeDecision.assessment_id)}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-teal-300"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#0e1014] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-medium text-emerald-300 transition-colors"
             >
-              <Download className="w-4 h-4" />
-              Export PDF
+              <Download className="w-3.5 h-3.5" />
+              <span>PDF Report</span>
             </a>
           )}
         </div>
@@ -494,9 +497,9 @@ export const ComplianceReport: React.FC = () => {
 
       {/* 12-Corridor Discovery Matrix */}
       {showCorridors && corridors && (
-        <div className="rounded-xl bg-[#0f172a] border border-slate-700 p-5 space-y-3">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-            12 Directional Trade Corridors — Agreement &amp; Baseline Treatment
+        <div className="rounded-lg bg-[#0c0e12] border border-white/[0.08] p-5 space-y-3">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
+            12 Directional Corridors — Select to Load
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
             {corridors.map((c) => (
@@ -507,17 +510,17 @@ export const ComplianceReport: React.FC = () => {
                   setImportingCountry(c.importing_country)
                   setImportJurisdiction(c.importing_country)
                 }}
-                className="text-left rounded-lg bg-slate-900 hover:bg-slate-800/80 border border-slate-800 hover:border-cyan-500/40 p-3 space-y-1 transition-colors"
+                className="text-left rounded bg-[#111318] hover:bg-white/[0.05] border border-white/[0.08] hover:border-emerald-500/40 p-3 space-y-1 transition-colors"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono font-semibold text-slate-100">{c.route}</span>
+                  <span className="font-mono font-semibold text-zinc-100">{c.route}</span>
                   <StatusBadge value={c.has_fta ? 'IN_FORCE' : 'NO_APPLICABLE_FTA'} />
                 </div>
-                <div className="text-[11px] text-slate-300 truncate">
+                <div className="text-[11px] text-zinc-300 truncate">
                   {c.agreement_name || 'No FTA — MFN Duty Applies'}
                 </div>
-                <div className="text-[11px] text-slate-500">
-                  Rules: {c.origin_rules_count} · Sample MFN: {c.sample_mfn_rate || 'Fetch on demand'}
+                <div className="font-mono text-[10px] text-zinc-500">
+                  Rules: {c.origin_rules_count} · Sample MFN: {c.sample_mfn_rate || 'On demand'}
                 </div>
               </button>
             ))}
@@ -526,16 +529,16 @@ export const ComplianceReport: React.FC = () => {
       )}
 
       {/* Supply-Chain, Corridor & BOM Input Section */}
-      <div className="rounded-xl bg-[#0f172a] border border-slate-800/90 p-5 space-y-4">
+      <div className="rounded-lg bg-[#0c0e12] border border-white/[0.08] p-5 space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-8 gap-3">
           <div>
-            <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
-              1. Export / Mfg Country
+            <label className="block font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500 mb-1.5">
+              Export Country
             </label>
             <select
               value={exportingCountry}
               onChange={(e) => setExportingCountry(e.target.value)}
-              className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-2 text-xs text-slate-100"
+              className="w-full rounded bg-[#111318] border border-white/[0.1] px-2.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
             >
               <option value="IN">India (IN)</option>
               <option value="GB">United Kingdom (GB)</option>
@@ -544,15 +547,15 @@ export const ComplianceReport: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
-              2. Supply Origin Country
+            <label className="block font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500 mb-1.5">
+              Supply Origin
             </label>
             <select
               value={supplyCountry}
               onChange={(e) => setSupplyCountry(e.target.value)}
-              className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-2 text-xs text-slate-100"
+              className="w-full rounded bg-[#111318] border border-white/[0.1] px-2.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
             >
-              <option value="AUTO">Per Uploaded / Selected BOM</option>
+              <option value="AUTO">Per Selected BOM</option>
               <option value="CN">China (CN)</option>
               <option value="IN">India (IN)</option>
               <option value="US">United States (US)</option>
@@ -560,8 +563,8 @@ export const ComplianceReport: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
-              3. Import Destination
+            <label className="block font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500 mb-1.5">
+              Import Country
             </label>
             <select
               value={importingCountry}
@@ -569,7 +572,7 @@ export const ComplianceReport: React.FC = () => {
                 setImportingCountry(e.target.value)
                 setImportJurisdiction(e.target.value)
               }}
-              className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-2 text-xs text-slate-100"
+              className="w-full rounded bg-[#111318] border border-white/[0.1] px-2.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
             >
               <option value="GB">United Kingdom (GB)</option>
               <option value="IN">India (IN)</option>
@@ -579,13 +582,13 @@ export const ComplianceReport: React.FC = () => {
           </div>
           {importingCountry === 'GB' && (
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
+              <label className="block font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500 mb-1.5">
                 UK Territory
               </label>
               <select
                 value={importJurisdiction}
                 onChange={(e) => setImportJurisdiction(e.target.value)}
-                className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-2 text-xs text-slate-100"
+                className="w-full rounded bg-[#111318] border border-white/[0.1] px-2.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
               >
                 <option value="GB">Great Britain (GB)</option>
                 <option value="XI">Northern Ireland (XI)</option>
@@ -593,23 +596,23 @@ export const ComplianceReport: React.FC = () => {
             </div>
           )}
           <div>
-            <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
-              Product / HS Code
+            <label className="block font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500 mb-1.5">
+              HS Code
             </label>
             <input
               value={hsCode}
               onChange={(e) => setHsCode(e.target.value)}
-              className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-mono text-cyan-300"
+              className="w-full rounded bg-[#111318] border border-white/[0.1] px-3 py-2 text-xs font-mono text-emerald-300 focus:outline-none focus:border-emerald-500/60"
             />
           </div>
           <div className={importingCountry === 'GB' ? 'md:col-span-2' : 'md:col-span-3'}>
-            <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
-              BOM Selector ({sortedBoms.length} products)
+            <label className="block font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500 mb-1.5">
+              Product BOM ({sortedBoms.length})
             </label>
             <select
               value={selectedBomId}
               onChange={(e) => handleBomSelect(e.target.value)}
-              className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-2 text-xs text-slate-100"
+              className="w-full rounded bg-[#111318] border border-white/[0.1] px-2.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
             >
               <option value="">Auto-resolve Costed BOM</option>
               {sortedBoms.map((b) => {
@@ -626,14 +629,14 @@ export const ComplianceReport: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
+            <label className="block font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500 mb-1.5">
               RVC &amp; Date
             </label>
             <div className="flex gap-1.5">
               <select
                 value={rvcMethod}
                 onChange={(e) => setRvcMethod(e.target.value)}
-                className="w-1/2 rounded-lg bg-slate-900 border border-slate-700 px-1.5 py-2 text-[11px] text-slate-100"
+                className="w-1/2 rounded bg-[#111318] border border-white/[0.1] px-1.5 py-2 text-[11px] text-zinc-100"
               >
                 <option value="">Default</option>
                 <option value="BUILD_DOWN">Build-Down</option>
@@ -645,16 +648,16 @@ export const ComplianceReport: React.FC = () => {
                 type="date"
                 value={assessmentDate}
                 onChange={(e) => setAssessmentDate(e.target.value)}
-                className="w-1/2 rounded-lg bg-slate-900 border border-slate-700 px-1.5 py-2 text-[11px] font-mono text-slate-100"
+                className="w-1/2 rounded bg-[#111318] border border-white/[0.1] px-1.5 py-2 text-[11px] font-mono text-zinc-100"
               />
             </div>
           </div>
         </div>
 
         {selectedBomObj && selectedBomMissingInputs && (
-          <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200">
+          <div className="rounded border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200">
             <span>
-              Selected BOM <strong>{selectedBomObj.product_name}</strong> is an uncosted research/draft BOM missing commercial costs or verified origins.
+              Selected BOM <strong>{selectedBomObj.product_name}</strong> is an empirical research BOM missing commercial costs or verified origins.
             </span>
             <button
               onClick={() => navigate(`/bom?bomId=${selectedBomObj.bom_id}`)}
@@ -666,7 +669,7 @@ export const ComplianceReport: React.FC = () => {
         )}
 
         {/* Inline BOM Upload + Evaluate Corridor & Generate RAG Prompt */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-800/80 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/[0.07] text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <input
               ref={bomFileRef}
@@ -678,61 +681,60 @@ export const ComplianceReport: React.FC = () => {
             <button
               onClick={() => bomFileRef.current?.click()}
               disabled={uploadingBom}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-200 font-medium"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#111318] hover:bg-white/[0.06] border border-white/[0.1] text-zinc-200 font-medium transition-colors"
             >
-              <Upload className="w-3.5 h-3.5" />
-              <span>{uploadingBom ? 'Uploading BOM...' : 'Upload BOM (CSV / XLSX)'}</span>
+              <Upload className="w-3.5 h-3.5 text-zinc-400" />
+              <span>{uploadingBom ? 'Uploading BOM...' : 'Upload BOM (CSV/XLSX)'}</span>
             </button>
             <button
               onClick={downloadSampleBomCsv}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-teal-300"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#111318] hover:bg-white/[0.06] border border-white/[0.08] text-zinc-300 font-medium transition-colors"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-3.5 h-3.5 text-zinc-400" />
               <span>Sample BOM CSV</span>
             </button>
             <button
               onClick={() => navigate('/bom')}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300"
+              className="px-3 py-1.5 rounded bg-[#111318] hover:bg-white/[0.06] border border-white/[0.08] text-zinc-400 hover:text-zinc-200 transition-colors"
             >
-              Manage BOMs
+              BOM Registry
             </button>
-            <span className="text-slate-400 ml-1">
-              Agreement:{' '}
+            <span className="font-mono text-[11px] text-zinc-400 ml-2">
               {agreements && agreements.length > 0 ? (
-                <span className="text-teal-300 font-medium">
+                <span className="text-emerald-400">
                   {agreements[0].short_name} ({agreements[0].status})
                 </span>
               ) : (
-                <span className="text-blue-300">No applicable FTA (MFN applies)</span>
+                <span>No FTA (MFN applies)</span>
               )}
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <select
               value={selectedId}
               onChange={(e) => setSelectedId(e.target.value)}
-              className="rounded bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-200 max-w-xs"
+              className="rounded bg-[#111318] border border-white/[0.1] px-2.5 py-2 text-xs font-mono text-zinc-300 max-w-xs"
             >
               {(analyses || []).map((a) => (
                 <option key={a.analysis_id} value={a.analysis_id}>
-                  {a.exporting_country}→{a.importing_country} · HS {a.hs_code} · {a.outcome}
+                  {a.exporting_country}→{a.importing_country} · {a.hs_code} · {a.outcome}
                 </option>
               ))}
             </select>
             <button
               onClick={handleAnalyze}
               disabled={running}
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-slate-950 font-semibold text-sm transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-2 rounded bg-zinc-100 hover:bg-white disabled:opacity-50 text-zinc-950 font-semibold text-xs transition-colors"
             >
-              <Play className="w-4 h-4" />
-              <span>{running ? 'Running Country APIs...' : 'Run Country APIs & Build RAG Prompt'}</span>
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>{running ? 'Running Country APIs...' : 'Run Country APIs & Build Prompt'}</span>
             </button>
           </div>
         </div>
 
-        {uploadMsg && <div className="text-xs text-teal-300">{uploadMsg}</div>}
-        {errMsg && <div className="text-xs text-rose-300">{errMsg}</div>}
+        {uploadMsg && <div className="font-mono text-[11px] text-emerald-400">{uploadMsg}</div>}
+        {errMsg && <div className="font-mono text-[11px] text-rose-400">{errMsg}</div>}
       </div>
 
       {/* Prominent Green One-Line API Result Summary */}
@@ -740,12 +742,12 @@ export const ComplianceReport: React.FC = () => {
         const line = formatOneLineApiSummary(tradeDecision)
         const cls =
           line.tone === 'rose'
-            ? 'bg-rose-500/15 border-rose-500/40 text-rose-200'
+            ? 'bg-rose-500/12 border-rose-500/40 text-rose-200'
             : line.tone === 'amber'
-            ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
-            : 'bg-emerald-500/15 border-emerald-500/45 text-emerald-300'
+            ? 'bg-amber-500/12 border-amber-500/40 text-amber-200'
+            : 'bg-emerald-500/12 border-emerald-500/45 text-emerald-300'
         return (
-          <div className={`rounded-xl border px-4 py-2.5 flex items-center gap-2.5 text-xs font-medium ${cls}`}>
+          <div className={`rounded-lg border px-4 py-3 flex items-center gap-2.5 font-mono text-xs ${cls}`}>
             {line.tone === 'rose' ? (
               <XCircle className="w-4 h-4 shrink-0" />
             ) : (
@@ -756,162 +758,162 @@ export const ComplianceReport: React.FC = () => {
         )
       })()}
 
-      {/* Generated Prompt-to-RAG Validation Studio */}
+      {/* 03 // Hybrid RAG & Knowledge Graph Audit Studio */}
       {ragPrompt && (
-        <div className="rounded-xl bg-gradient-to-br from-[#0f172a] via-[#0f172a] to-cyan-950/30 border border-cyan-500/40 p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-lg bg-[#0c0e12] border border-white/[0.08] overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-white/[0.08] bg-[#0e1015] flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cyan-300">
-                <Sparkles className="w-4 h-4" />
-                <span>Generated Structured Prompt for Hybrid RAG &amp; Qwen Validation</span>
+              <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-300">
+                <Terminal className="w-3.5 h-3.5 text-emerald-400" />
+                <span>03 // Regulatory Audit Prompt &amp; Hybrid RAG Verification</span>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Synthesized directly from selected corridor countries, supply origin, uploaded/selected BOM, destination API tariffs, and compliance rules. Edit if needed and validate directly against the legal corpus + Knowledge Graph.
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Auto-composed from live corridor schedules, BOM origins, and legal citations. Execute live audit against local Qwen &amp; Knowledge Graph.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => void handleCopyPrompt()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#111318] hover:bg-white/[0.06] border border-white/[0.08] text-xs text-zinc-200 transition-colors"
               >
-                {copied ? <Check className="w-3.5 h-3.5 text-teal-400" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copied ? 'Copied!' : 'Copy Prompt'}</span>
+                {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-zinc-400" />}
+                <span>{copied ? 'Copied' : 'Copy'}</span>
               </button>
               <button
                 onClick={handleOpenInCopilot}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-cyan-300"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#111318] hover:bg-white/[0.06] border border-white/[0.08] text-xs text-zinc-200 transition-colors"
               >
-                <Bot className="w-3.5 h-3.5" />
-                <span>Open in AI Copilot &rarr;</span>
+                <span>Open in Copilot</span>
+                <ArrowRight className="w-3.5 h-3.5 text-zinc-400" />
               </button>
               <button
                 onClick={() => void handleValidateWithRag()}
                 disabled={ragValidating}
-                className="inline-flex items-center gap-2 px-4 py-1.5 rounded-lg bg-teal-500 hover:bg-teal-400 disabled:opacity-50 text-slate-950 font-semibold text-xs transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 font-semibold text-xs transition-colors"
               >
                 {ragValidating ? (
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                 ) : (
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <CheckCircle2 className="w-3.5 h-3.5" />
                 )}
-                <span>{ragValidating ? 'Validating with Hybrid RAG...' : 'Validate Live with Hybrid RAG + Qwen AI'}</span>
+                <span>{ragValidating ? 'Auditing via Hybrid RAG...' : 'Validate Live with Hybrid RAG + Qwen'}</span>
               </button>
             </div>
           </div>
 
-          <textarea
-            value={ragPrompt}
-            onChange={(e) => setRagPrompt(e.target.value)}
-            rows={10}
-            className="w-full rounded-lg bg-slate-950/90 border border-slate-700/80 p-3.5 text-xs font-mono text-slate-100 leading-relaxed focus:outline-none focus:border-cyan-500"
-          />
+          <div className="p-5 space-y-4">
+            <textarea
+              value={ragPrompt}
+              onChange={(e) => setRagPrompt(e.target.value)}
+              rows={9}
+              className="w-full rounded bg-[#07080a] border border-white/[0.08] p-4 text-xs font-mono text-zinc-200 leading-relaxed focus:outline-none focus:border-emerald-500/60"
+            />
 
-          {ragErr && <div className="text-xs text-rose-300">{ragErr}</div>}
+            {ragErr && <div className="font-mono text-xs text-rose-400">{ragErr}</div>}
 
-          {ragResult && (
-            <div className="rounded-xl bg-slate-950/80 border border-teal-500/35 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-teal-300">
-                  <Bot className="w-4 h-4" />
-                  <span>
-                    Hybrid RAG + Knowledge Graph Validation Result ({ragResult.model_used || 'Qwen'})
-                  </span>
-                </div>
-                {ragResult.trade_decision && (
-                  <StatusBadge value={ragResult.trade_decision.final_trade_decision} />
-                )}
-              </div>
-
-              {ragResult.validation_audit && (
-                <div
-                  className={`rounded-lg border p-3 space-y-2 ${
-                    ragResult.validation_audit.is_trade_valid === true
-                      ? 'bg-emerald-500/12 border-emerald-500/40 text-emerald-200'
-                      : ragResult.validation_audit.is_trade_valid === false
-                      ? 'bg-rose-500/12 border-rose-500/40 text-rose-200'
-                      : 'bg-amber-500/12 border-amber-500/40 text-amber-200'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
-                      {ragResult.validation_audit.is_trade_valid === false ? (
-                        <XCircle className="w-4 h-4 shrink-0" />
-                      ) : (
-                        <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      )}
-                      <span>{ragResult.validation_audit.label}</span>
-                    </div>
-                    <span className="text-[11px] font-mono opacity-80">
-                      {ragResult.validation_audit.rag_chunks_count} RAG chunks · {ragResult.validation_audit.kg_nodes_count} KG nodes · {ragResult.validation_audit.kg_paths_count} paths
-                    </span>
+            {ragResult && (
+              <div className="rounded-lg bg-[#090b0f] border border-white/[0.1] p-4 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+                  <div className="flex items-center gap-2 font-mono text-xs text-zinc-300">
+                    <Terminal className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>HYBRID RAG + KG AUDIT OUTPUT ({ragResult.model_used || 'Qwen'})</span>
                   </div>
-                  <p className="text-xs opacity-90">{ragResult.validation_audit.summary}</p>
-                  {ragResult.validation_audit.checks?.length > 0 && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1.5 pt-1">
-                      {ragResult.validation_audit.checks.map((chk, idx) => (
-                        <div key={idx} className="rounded bg-slate-950/75 border border-slate-800 px-2.5 py-1.5 text-[11px] text-slate-200">
-                          <div className="flex items-center justify-between gap-1 font-semibold text-cyan-300">
-                            <span className="truncate">{chk.field}</span>
-                            <span className="text-[10px] font-mono px-1 rounded bg-slate-900">{chk.status}</span>
+                  {ragResult.trade_decision && (
+                    <StatusBadge value={ragResult.trade_decision.final_trade_decision} />
+                  )}
+                </div>
+
+                {ragResult.validation_audit && (
+                  <div
+                    className={`rounded border p-3.5 space-y-2.5 ${
+                      ragResult.validation_audit.is_trade_valid === true
+                        ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-200'
+                        : ragResult.validation_audit.is_trade_valid === false
+                        ? 'bg-rose-500/10 border-rose-500/40 text-rose-200'
+                        : 'bg-amber-500/10 border-amber-500/40 text-amber-200'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-display text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+                        {ragResult.validation_audit.is_trade_valid === false ? (
+                          <XCircle className="w-4 h-4 shrink-0" />
+                        ) : (
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        )}
+                        <span>{ragResult.validation_audit.label}</span>
+                      </div>
+                      <span className="font-mono text-[11px] opacity-80">
+                        {ragResult.validation_audit.rag_chunks_count} RAG chunks · {ragResult.validation_audit.kg_nodes_count} KG nodes · {ragResult.validation_audit.kg_paths_count} paths
+                      </span>
+                    </div>
+                    <p className="text-xs opacity-90">{ragResult.validation_audit.summary}</p>
+                    {ragResult.validation_audit.checks?.length > 0 && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 pt-1">
+                        {ragResult.validation_audit.checks.map((chk, idx) => (
+                          <div key={idx} className="rounded bg-[#07080a] border border-white/[0.08] px-3 py-2 text-[11px] text-zinc-200">
+                            <div className="flex items-center justify-between gap-1.5 font-mono font-semibold text-zinc-100">
+                              <span className="truncate">{chk.field}</span>
+                              <StatusBadge value={chk.status} />
+                            </div>
+                            <div className="text-zinc-400 mt-1 line-clamp-2">{chk.detail}</div>
                           </div>
-                          <div className="text-slate-300 mt-0.5 line-clamp-2">{chk.detail}</div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <MarkdownBlock content={ragResult.answer} />
+
+                {ragResult.rag_citations && ragResult.rag_citations.length > 0 && (
+                  <div className="pt-3 border-t border-white/[0.08] space-y-2">
+                    <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-500">
+                      Official Legal Evidence Chunks Retrieved ({ragResult.rag_citations.length})
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                      {ragResult.rag_citations.slice(0, 4).map((c, idx) => (
+                        <div key={idx} className="rounded bg-[#101217] border border-white/[0.07] p-2.5 text-[11px] text-zinc-300">
+                          <div className="flex items-center justify-between font-mono text-emerald-400 font-medium">
+                            <span className="truncate">
+                              {c.document_id || 'Official Legal Document'}
+                              {c.page_number ? ` · p.${c.page_number}` : ''}
+                            </span>
+                            <span className="text-zinc-500 shrink-0 ml-2">
+                              {Number(c.rerank_score || 0).toFixed(3)}
+                            </span>
+                          </div>
+                          <div className="text-zinc-400 mt-0.5 truncate font-mono text-[10px]">
+                            {c.article ? `Art. ${c.article} · ` : ''}
+                            {c.source_url || 'Verified corpus document'}
+                          </div>
                         </div>
                       ))}
                     </div>
-                  )}
-                </div>
-              )}
-
-              <MarkdownBlock content={ragResult.answer} />
-
-              {ragResult.rag_citations && ragResult.rag_citations.length > 0 && (
-                <div className="pt-2 border-t border-slate-800 space-y-1.5">
-                  <div className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
-                    Verified Legal Evidence Chunks Retrieved ({ragResult.rag_citations.length})
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                    {ragResult.rag_citations.slice(0, 4).map((c, idx) => (
-                      <div key={idx} className="rounded bg-slate-900 border border-slate-800 p-2 text-[11px] text-slate-300">
-                        <div className="flex items-center justify-between text-cyan-300 font-medium">
-                          <span>
-                            {c.document_id || 'Official Legal Document'}
-                            {c.page_number ? ` (p. ${c.page_number})` : ''}
-                          </span>
-                          <span className="font-mono text-slate-500">
-                            score {Number(c.rerank_score || 0).toFixed(3)}
-                          </span>
-                        </div>
-                        <div className="text-slate-400 mt-0.5 truncate">
-                          {c.article ? `Article ${c.article} · ` : ''}
-                          {c.source_url || 'Verified corpus document'}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
-      {/* Full Trade Feasibility, Required Documents & Landed Cost Summary (from Trade Decision API) */}
+      {/* Deterministic Decision Trio */}
       {tradeDecision && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="rounded-xl bg-[#0f172a] border border-slate-800/90 p-4 space-y-2">
+        <div className="grid grid-cols-1 lg:grid-cols-3 rounded-lg border border-white/[0.08] bg-[#0c0e12] divide-y lg:divide-y-0 lg:divide-x divide-white/[0.08] overflow-hidden">
+          <div className="p-5 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase text-slate-400 flex items-center gap-1.5">
-                <ShieldAlert className="w-4 h-4 text-amber-400" /> Trade Permissibility
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-500 flex items-center gap-1.5">
+                <ShieldAlert className="w-3.5 h-3.5 text-amber-400" /> Permissibility
               </span>
               <StatusBadge value={tradeDecision.trade_permissibility.status} />
             </div>
-            <div className="text-sm font-semibold text-slate-100">
+            <div className="font-display text-sm font-semibold text-zinc-100">
               {tradeDecision.final_trade_decision.replace(/_/g, ' ')}
             </div>
-            <p className="text-xs text-slate-300">{tradeDecision.trade_permissibility.reason}</p>
+            <p className="text-xs text-zinc-400 leading-relaxed">{tradeDecision.trade_permissibility.reason}</p>
             {tradeDecision.trade_permissibility.required_licences?.length > 0 && (
-              <div className="pt-2 border-t border-slate-800 space-y-1 text-[11px] text-amber-200">
-                <div className="uppercase text-slate-400">Required Licences &amp; Conformity:</div>
+              <div className="pt-2 border-t border-white/[0.07] space-y-1 text-[11px] text-amber-200/90">
+                <div className="font-mono text-[10px] uppercase text-zinc-500">Required Authorizations</div>
                 {tradeDecision.trade_permissibility.required_licences.map((l, i) => (
                   <div key={i}>• {l.licence} ({l.authority || l.country})</div>
                 ))}
@@ -919,20 +921,20 @@ export const ComplianceReport: React.FC = () => {
             )}
           </div>
 
-          <div className="rounded-xl bg-[#0f172a] border border-slate-800/90 p-4 space-y-2">
-            <div className="text-xs font-semibold uppercase text-slate-400">
-              Estimated Duties &amp; Landed Cost
+          <div className="p-5 space-y-3">
+            <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-500">
+              Duties &amp; Landed Cost
             </div>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded bg-slate-900 p-2.5 border border-slate-800">
-                <div className="text-slate-400 text-[11px]">Standard MFN</div>
-                <div className="font-mono font-semibold text-slate-100">
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <div className="rounded bg-[#111318] p-3 border border-white/[0.07]">
+                <div className="font-mono text-[10px] text-zinc-500">Standard MFN</div>
+                <div className="font-mono font-semibold text-zinc-100 mt-1 tabular-nums">
                   {tradeDecision.duty_assessment.mfn_rate_text || 'Unavailable'}
                 </div>
               </div>
-              <div className="rounded bg-slate-900 p-2.5 border border-slate-800">
-                <div className="text-slate-400 text-[11px]">Est. Landed Cost</div>
-                <div className="font-mono font-semibold text-cyan-300">
+              <div className="rounded bg-[#111318] p-3 border border-white/[0.07]">
+                <div className="font-mono text-[10px] text-zinc-500">Est. Landed Cost</div>
+                <div className="font-mono font-semibold text-emerald-400 mt-1 tabular-nums">
                   {tradeDecision.duty_assessment.estimated_landed_cost !== null &&
                   tradeDecision.duty_assessment.estimated_landed_cost !== undefined
                     ? `${tradeDecision.duty_assessment.estimated_landed_cost} ${tradeDecision.duty_assessment.currency || ''}`
@@ -941,7 +943,7 @@ export const ComplianceReport: React.FC = () => {
               </div>
             </div>
             {tradeDecision.duty_assessment.additional_duties?.length > 0 && (
-              <div className="text-[11px] text-slate-300 space-y-0.5 pt-1">
+              <div className="font-mono text-[11px] text-zinc-400 space-y-1 pt-1">
                 {tradeDecision.duty_assessment.additional_duties.slice(0, 3).map((d, i) => (
                   <div key={i}>• {d.name}: {d.rate_text}</div>
                 ))}
@@ -949,22 +951,22 @@ export const ComplianceReport: React.FC = () => {
             )}
           </div>
 
-          <div className="rounded-xl bg-[#0f172a] border border-slate-800/90 p-4 space-y-2">
-            <div className="text-xs font-semibold uppercase text-slate-400">
-              Required Customs Documents &amp; Graph Paths ({tradeDecision.knowledge_graph_paths.length})
+          <div className="p-5 space-y-2.5">
+            <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-500">
+              Customs Documents &amp; Paths ({tradeDecision.knowledge_graph_paths.length})
             </div>
             <div className="flex flex-wrap gap-1.5">
               {(tradeDecision.required_documents || []).slice(0, 8).map((doc, i) => (
                 <span
                   key={i}
-                  className="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] text-slate-200"
+                  className="px-2 py-1 rounded bg-[#111318] border border-white/[0.07] font-mono text-[10px] text-zinc-200"
                 >
                   {doc.document} ({doc.country})
                 </span>
               ))}
             </div>
             {tradeDecision.alternative_scenarios?.length > 0 && (
-              <div className="pt-2 border-t border-slate-800 text-[11px] text-teal-300">
+              <div className="pt-2 border-t border-white/[0.07] text-[11px] text-emerald-300">
                 Alt Sourcing: {tradeDecision.alternative_scenarios[0].title || tradeDecision.alternative_scenarios[0].action} —{' '}
                 {tradeDecision.alternative_scenarios[0].projected_outcome || tradeDecision.alternative_scenarios[0].summary}
               </div>
@@ -973,44 +975,44 @@ export const ComplianceReport: React.FC = () => {
         </div>
       )}
 
-      {/* Embedded Knowledge Graph Diagram for Active Trade Corridor & Product */}
+      {/* Embedded Knowledge Graph Diagram */}
       {tradeDecision && (
         <KnowledgeGraphDiagram
           nodes={tradeDecision.knowledge_graph_subgraph?.nodes?.length ? tradeDecision.knowledge_graph_subgraph.nodes : kgFallback?.nodes || []}
           edges={tradeDecision.knowledge_graph_subgraph?.edges?.length ? tradeDecision.knowledge_graph_subgraph.edges : kgFallback?.edges || []}
           paths={tradeDecision.knowledge_graph_paths?.length ? tradeDecision.knowledge_graph_paths : kgFallback?.paths || []}
           backend={tradeDecision.knowledge_graph_subgraph?.backend || kgFallback?.backend || 'embedded_fallback'}
-          title={`Knowledge Graph Diagram — ${tradeDecision.product.name} (${tradeDecision.trade_corridor.export_country} → ${tradeDecision.trade_corridor.import_jurisdiction || tradeDecision.trade_corridor.import_country})`}
-          heightPx={430}
+          title={`04 // Knowledge Graph Topology — ${tradeDecision.product.name} (${tradeDecision.trade_corridor.export_country} → ${tradeDecision.trade_corridor.import_jurisdiction || tradeDecision.trade_corridor.import_country})`}
+          heightPx={460}
         />
       )}
 
       {/* Detailed Traceable Report */}
       {active && (
         <div className="space-y-6">
-          <div className="rounded-xl bg-[#0f172a] border border-slate-800/90 p-6 space-y-4">
+          <div className="rounded-lg bg-[#0c0e12] border border-white/[0.08] p-6 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <div className="flex items-center gap-2 text-xs text-slate-400 uppercase tracking-wider">
-                  <ShieldCheck className="w-4 h-4 text-cyan-400" />
-                  <span>Traceable Compliance Determination</span>
+                <div className="flex items-center gap-2 font-mono text-[10px] text-zinc-500 uppercase tracking-[0.12em]">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>05 // Traceable Compliance Determination</span>
                 </div>
-                <h2 className="text-xl font-semibold text-slate-100 mt-1">{active.product_name}</h2>
-                <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-400">
-                  <span className="font-mono text-slate-200">
+                <h2 className="font-display text-xl font-semibold text-zinc-50 mt-1">{active.product_name}</h2>
+                <div className="mt-1 flex flex-wrap items-center gap-3 font-mono text-xs text-zinc-400">
+                  <span className="text-zinc-200">
                     {COUNTRY_NAMES[active.exporting_country] || active.exporting_country} →{' '}
                     {COUNTRY_NAMES[active.importing_country] || active.importing_country}
                   </span>
-                  <span className="font-mono text-cyan-300">HS {active.hs_code}</span>
-                  <span>Agreement: {active.agreement_id || 'None (MFN Applies)'}</span>
-                  {active.assessment_date && <span>Date: {active.assessment_date}</span>}
-                  <span>Analyzed: {formatTimestamp(active.created_at)}</span>
+                  <span className="text-emerald-400">HS {active.hs_code}</span>
+                  <span>{active.agreement_id || 'No FTA (MFN Applies)'}</span>
+                  {active.assessment_date && <span>{active.assessment_date}</span>}
+                  <span>{formatTimestamp(active.created_at)}</span>
                 </div>
               </div>
-              <StatusBadge value={active.outcome} className="text-xs px-3 py-1" />
+              <StatusBadge value={active.outcome} className="px-3 py-1" />
             </div>
 
-            <p className="text-sm text-slate-200 leading-relaxed bg-slate-900/70 border border-slate-800 rounded-lg p-4">
+            <p className="text-sm text-zinc-200 leading-relaxed bg-[#111318] border border-white/[0.07] rounded p-4">
               {active.explanation}
             </p>
 

@@ -88,10 +88,10 @@ const STYLE_MAP: Record<string, string> = {
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ value, className = '' }) => {
   const key = (value || '').toUpperCase()
-  const style = STYLE_MAP[key] || 'bg-slate-700/40 text-slate-300 border-slate-600/40'
+  const style = STYLE_MAP[key] || 'bg-zinc-800/70 text-zinc-300 border-white/10'
   return (
     <span
-      className={`inline-flex items-center px-2 py-0.5 rounded border text-[11px] font-medium tracking-wide uppercase ${style} ${className}`}
+      className={`inline-flex items-center px-2 py-0.5 rounded border font-mono text-[10px] font-medium tracking-[0.06em] uppercase ${style} ${className}`}
     >
       {value.replace(/_/g, ' ')}
     </span>
