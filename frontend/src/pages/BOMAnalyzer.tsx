@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Upload,
+  Download,
+  FileSpreadsheet,
   Plus,
   Trash2,
   AlertTriangle,
@@ -85,6 +87,23 @@ export const BOMAnalyzer: React.FC = () => {
   const [message, setMessage] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [manageMode, setManageMode] = useState(false)
+  const [showFormatGuide, setShowFormatGuide] = useState(true)
+  const [replaceActiveOnUpload, setReplaceActiveOnUpload] = useState(false)
+
+  const handleDownloadTemplateCsv = () => {
+    const csv = [
+      'Component Name,MPN,HS Code,HS Version,Quantity,Unit,Unit Price,Total Line Cost,Currency,Declared Country of Origin,Origin Country Code,Origin Status,Supplier Name,Supplier Country,Manufacturer,Manufacturing Process,Evidence Reference',
+      'Lithium-ion cell 21700 5000mAh,INR21700-50E,850760,HS_2022,100,pcs,4.20,,USD,China,CN,DECLARED,EVE Energy Co,CN,EVE Energy,Electrode coating & cell winding,Supplier CoO #EV-2026-01',
+      'Battery Management System PCB,BMS-48V-R3,853710,HS_2022,1,pcs,45.00,,USD,India,IN,DECLARED,Tata Autocomp,IN,Tata Autocomp,SMT PCB assembly & firmware calibration,Indian CoO Decl #TA-2026-09',
+    ].join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'TradeLens_BOM_Template.csv'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
 
   // Origin Evidence upload
   const { data: certificates, reload: reloadCerts } = useAsync(
@@ -135,23 +154,29 @@ export const BOMAnalyzer: React.FC = () => {
     setWorkflowState((rep?.workflow_state || bom.workflow_state || 'NEEDS_USER_INPUT') as BOMWorkflowState)
   }
 
-  // Deep-link ?bomId=... only (NEVER auto-load predefined sample EV battery BOM!)
+  // Auto-load requested ?bomId=... or most recent user-uploaded BOM when available
   useEffect(() => {
-    if (!requestedBomId || requestedBomId === selectedBomId) return
-    api
-      .getBom(requestedBomId)
-      .then((bom) => {
-        loadBomIntoWorkspace(bom)
-        return api.validateBom(bom.bom_id, {
-          exporting_country: exportingCountry,
-          importing_country: importingCountry,
-          hs_code: bom.hs_code,
-          rvc_method_override: rvcMethod || undefined,
+    if (requestedBomId) {
+      if (requestedBomId === selectedBomId) return
+      api
+        .getBom(requestedBomId)
+        .then((bom) => {
+          loadBomIntoWorkspace(bom)
+          return api.validateBom(bom.bom_id, {
+            exporting_country: exportingCountry,
+            importing_country: importingCountry,
+            hs_code: bom.hs_code,
+            rvc_method_override: rvcMethod || undefined,
+          })
         })
-      })
-      .then((res) => loadBomIntoWorkspace(res.bom, res.validation_report))
-      .catch((err) => setErrorMsg(err instanceof Error ? err.message : 'Failed to load requested BOM'))
-  }, [requestedBomId])
+        .then((res) => loadBomIntoWorkspace(res.bom, res.validation_report))
+        .catch((err) => setErrorMsg(err instanceof Error ? err.message : 'Failed to load requested BOM'))
+      return
+    }
+    if (!selectedBomId && userBoms && userBoms.length > 0) {
+      loadBomIntoWorkspace(userBoms[0])
+    }
+  }, [requestedBomId, userBoms])
 
   const processUploadFile = async (file: File) => {
     setBusy(true)
@@ -162,7 +187,14 @@ export const BOMAnalyzer: React.FC = () => {
     try {
       const fd = new FormData()
       fd.append('file', file)
-      if (productName.trim()) fd.append('product_name', productName.trim())
+      const isNewDistinctFile =
+        !replaceActiveOnUpload &&
+        activeBom &&
+        (activeBom.original_filename || '').toLowerCase() !== file.name.toLowerCase()
+      const nameUnchangedFromPrev = activeBom && productName.trim() === (activeBom.product_name || '').trim()
+      if (productName.trim() && !(isNewDistinctFile && nameUnchangedFromPrev)) {
+        fd.append('product_name', productName.trim())
+      }
       if (hsCode.trim()) fd.append('hs_code', hsCode.trim())
       fd.append('exporting_country', exportingCountry)
       fd.append('importing_country', importingCountry)
@@ -173,14 +205,20 @@ export const BOMAnalyzer: React.FC = () => {
         fd.append('final_product_value', exWorksPrice)
       }
       fd.append('currency', currency)
+      fd.append('update_existing', 'true')
+      if (replaceActiveOnUpload && selectedBomId) {
+        fd.append('replace_bom_id', selectedBomId)
+      }
 
+      const prevSelectedId = selectedBomId
       setUploadProgress(70)
       const uploaded = await api.uploadBom(fd)
       setUploadProgress(100)
       await reloadUserBoms()
       loadBomIntoWorkspace(uploaded)
+      const wasUpdated = Boolean(prevSelectedId && uploaded.bom_id === prevSelectedId)
       setMessage(
-        `Uploaded '${uploaded.original_filename || file.name}' (${uploaded.components.length} components parsed, ${(uploaded.extra_columns_json || []).length} custom columns preserved).`
+        `${wasUpdated ? 'Updated' : 'Uploaded'} '${uploaded.original_filename || file.name}' (${uploaded.components.length} components parsed, ${(uploaded.extra_columns_json || []).length} custom columns preserved).`
       )
     } catch (err) {
       setWorkflowState('VALIDATION_FAILED')
@@ -327,6 +365,11 @@ export const BOMAnalyzer: React.FC = () => {
       setErrorMsg('Cannot proceed to compliance until all required fields are GREEN and BOM is READY_FOR_COMPLIANCE.')
       return
     }
+    const effectiveHs = hsCode.trim() || (activeBom?.hs_code && activeBom.hs_code !== '000000' ? activeBom.hs_code : '')
+    if (!effectiveHs) {
+      setErrorMsg('Please enter a valid Finished Product HS Code (e.g. 850760) in Section 1 before running FTA Compliance.')
+      return
+    }
     setBusy(true)
     setErrorMsg(null)
     try {
@@ -334,7 +377,7 @@ export const BOMAnalyzer: React.FC = () => {
         bom_id: selectedBomId,
         importing_country: importingCountry,
         exporting_country: exportingCountry,
-        hs_code: hsCode.trim() || activeBom?.hs_code || '000000',
+        hs_code: effectiveHs,
         product_name: productName.trim() || activeBom?.product_name,
         rvc_method_override: rvcMethod || undefined,
         assessment_date: new Date().toISOString().slice(0, 10),
@@ -354,6 +397,9 @@ export const BOMAnalyzer: React.FC = () => {
     if (id === selectedBomId) {
       setSelectedBomId('')
       setActiveBom(null)
+      setProductName('')
+      setHsCode('')
+      setExWorksPrice('')
       setComponents([])
       setValidationReport(null)
       setWorkflowState('PENDING_UPLOAD')
@@ -620,8 +666,14 @@ export const BOMAnalyzer: React.FC = () => {
               <input
                 value={hsCode}
                 onChange={(e) => setHsCode(e.target.value)}
-                placeholder="e.g. 854143, 847130"
-                className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-mono text-cyan-300"
+                placeholder="e.g. 850760, 847130"
+                className={`w-full rounded-lg bg-slate-900 border px-3 py-2 text-xs font-mono ${
+                  validationReport?.header_hs_code?.color === 'RED'
+                    ? 'border-rose-500/70 bg-rose-500/10 text-rose-200'
+                    : validationReport?.header_hs_code?.color === 'GREEN'
+                    ? 'border-emerald-500/60 text-emerald-200'
+                    : 'border-slate-700 text-emerald-300'
+                }`}
               />
             </div>
             <div>
@@ -695,11 +747,22 @@ export const BOMAnalyzer: React.FC = () => {
               Headers are intelligently mapped; custom columns &amp; original raw values are preserved intact.
             </p>
           </div>
-          <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-semibold text-xs transition-colors">
+          <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-semibold text-xs transition-colors">
             <Upload className="w-3.5 h-3.5" />
-            <span>{busy ? 'Analyzing Upload...' : 'Upload BOM File'}</span>
+            <span>{busy ? 'Analyzing Upload...' : activeBom ? 'Upload New / Updated BOM' : 'Upload BOM File'}</span>
             <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFileInput} className="hidden" />
           </label>
+          {activeBom && (
+            <label className="inline-flex items-center gap-2 text-[11px] text-zinc-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={replaceActiveOnUpload}
+                onChange={(e) => setReplaceActiveOnUpload(e.target.checked)}
+                className="accent-emerald-400"
+              />
+              <span>Update currently open uploaded BOM ({activeBom.original_filename || activeBom.product_name})</span>
+            </label>
+          )}
           {uploadProgress > 0 && (
             <div className="w-full max-w-xs space-y-1">
               <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
@@ -721,6 +784,109 @@ export const BOMAnalyzer: React.FC = () => {
       {message && (
         <div className="rounded-lg bg-slate-900 border border-cyan-500/30 px-4 py-2.5 text-xs text-cyan-200">{message}</div>
       )}
+
+      {/* Recommended BOM Column Format Guide */}
+      <div className="rounded-lg bg-[#0c0e12] border border-white/[0.08] p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-zinc-200">
+            <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+            <span>Recommended BOM File Column Format (.csv / .xlsx)</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleDownloadTemplateCsv}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 text-xs font-medium"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Download Template CSV</span>
+            </button>
+            <button
+              onClick={() => setShowFormatGuide((v) => !v)}
+              className="px-2.5 py-1.5 rounded bg-[#111318] hover:bg-white/[0.06] border border-white/[0.08] text-xs text-zinc-300"
+            >
+              {showFormatGuide ? 'Hide Format' : 'Show Format'}
+            </button>
+          </div>
+        </div>
+        {showFormatGuide && (
+          <div className="space-y-2 text-xs text-zinc-300">
+            <p className="text-[11px] text-zinc-400">
+              In addition to the component columns below, set <strong>Finished Product HS</strong>, <strong>Ex-Works / FOB Valuation</strong>, and <strong>Currency</strong> in Section 1 before clicking <em>Revalidate BOM</em>.
+            </p>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[11px] border-collapse">
+                <thead>
+                  <tr className="border-b border-white/[0.08] font-mono text-[10px] uppercase text-zinc-400">
+                    <th className="py-1.5 pr-3">Column Header</th>
+                    <th className="py-1.5 pr-3">Accepted Aliases</th>
+                    <th className="py-1.5 pr-3">Requirement</th>
+                    <th className="py-1.5 pr-3">Format / Values</th>
+                    <th className="py-1.5">Example</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  <tr>
+                    <td className="py-1.5 pr-3 font-mono text-emerald-300">Component Name</td>
+                    <td className="py-1.5 pr-3 text-zinc-400">item, part_name, description</td>
+                    <td className="py-1.5 pr-3"><span className="text-rose-300 font-semibold">Required</span></td>
+                    <td className="py-1.5 pr-3">Non-empty text</td>
+                    <td className="py-1.5 font-mono text-zinc-200">Lithium-ion cell 21700</td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 pr-3 font-mono text-emerald-300">HS Code</td>
+                    <td className="py-1.5 pr-3 text-zinc-400">component_hs_code, tariff_code</td>
+                    <td className="py-1.5 pr-3"><span className="text-rose-300 font-semibold">Required (CTH/CTSH)</span></td>
+                    <td className="py-1.5 pr-3">4–10 digit HS + Confirm</td>
+                    <td className="py-1.5 font-mono text-zinc-200">850760</td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 pr-3 font-mono text-emerald-300">Quantity</td>
+                    <td className="py-1.5 pr-3 text-zinc-400">qty, count, units</td>
+                    <td className="py-1.5 pr-3"><span className="text-rose-300 font-semibold">Required</span></td>
+                    <td className="py-1.5 pr-3">Numeric &gt; 0</td>
+                    <td className="py-1.5 font-mono text-zinc-200">100</td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 pr-3 font-mono text-emerald-300">Unit Price / Total Line Cost</td>
+                    <td className="py-1.5 pr-3 text-zinc-400">unit_cost, component_cost, line_total</td>
+                    <td className="py-1.5 pr-3"><span className="text-rose-300 font-semibold">Required (RVC)</span></td>
+                    <td className="py-1.5 pr-3">Numeric &ge; 0 (unit or line total)</td>
+                    <td className="py-1.5 font-mono text-zinc-200">4.20 or 420.00</td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 pr-3 font-mono text-emerald-300">Currency</td>
+                    <td className="py-1.5 pr-3 text-zinc-400">curr, ccy</td>
+                    <td className="py-1.5 pr-3"><span className="text-rose-300 font-semibold">Required (RVC)</span></td>
+                    <td className="py-1.5 pr-3">3-letter ISO-4217</td>
+                    <td className="py-1.5 font-mono text-zinc-200">USD / INR / GBP</td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 pr-3 font-mono text-emerald-300">Declared Country of Origin</td>
+                    <td className="py-1.5 pr-3 text-zinc-400">country_of_origin, coo, origin_country_code</td>
+                    <td className="py-1.5 pr-3"><span className="text-rose-300 font-semibold">Required (FTA)</span></td>
+                    <td className="py-1.5 pr-3">Country name or ISO-2</td>
+                    <td className="py-1.5 font-mono text-zinc-200">India / IN</td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 pr-3 font-mono text-emerald-300">Origin Status</td>
+                    <td className="py-1.5 pr-3 text-zinc-400">originating_status</td>
+                    <td className="py-1.5 pr-3"><span className="text-rose-300 font-semibold">Required (FTA)</span></td>
+                    <td className="py-1.5 pr-3">DECLARED | ORIGINATING | NON_ORIGINATING</td>
+                    <td className="py-1.5 font-mono text-zinc-200">DECLARED</td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 pr-3 font-mono text-zinc-200">MPN, Unit, Supplier, Process, Evidence</td>
+                    <td className="py-1.5 pr-3 text-zinc-400">part_number, vendor, process, certificate</td>
+                    <td className="py-1.5 pr-3"><span className="text-amber-300 font-medium">Optional / Process Rule</span></td>
+                    <td className="py-1.5 pr-3">Stored with full provenance</td>
+                    <td className="py-1.5 font-mono text-zinc-400">INR21700-50E, SMT assembly</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Active Uploaded BOM Sections */}
       {activeBom ? (
@@ -873,6 +1039,22 @@ export const BOMAnalyzer: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              {(validationReport.header_hs_code?.color === 'RED' ||
+                validationReport.header_valuation?.color === 'RED') && (
+                <div className="rounded bg-rose-500/10 border border-rose-500/40 px-3.5 py-2.5 text-xs text-rose-200 space-y-1">
+                  {validationReport.header_hs_code?.color === 'RED' && (
+                    <div>
+                      <strong>Finished Product HS Required:</strong> {validationReport.header_hs_code.explanation}
+                    </div>
+                  )}
+                  {validationReport.header_valuation?.color === 'RED' && (
+                    <div>
+                      <strong>Header Valuation Required:</strong> {validationReport.header_valuation.explanation}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {validationReport.duplicate_warnings.length > 0 && (
                 <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-3.5 py-2 text-xs text-amber-200 flex items-center gap-2">
