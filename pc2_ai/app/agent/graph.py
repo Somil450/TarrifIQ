@@ -534,7 +534,7 @@ class TradeAgentOrchestrator:
             f"Authoritative Deterministic Tool Results (DO NOT alter any number, status, or verdict):\n"
             f"{json.dumps(facts_bundle, ensure_ascii=False, indent=2)}\n\n"
             f"Retrieved Official Legal & Regulatory Excerpts:\n{wrapped_rag}\n\n"
-            "Format your response cleanly using EXACTLY this Markdown template with short bullet points (NO raw '[]' brackets, NO walls of text):\n\n"
+            "Format your response SHORT, crisp, and 100% factual using EXACTLY this Markdown template (1 concise line per bullet, NO raw '[]' brackets, NO fluff):\n\n"
             "### 1. Trade Decision & Permissibility\n"
             "- **Final Decision:** ...\n"
             "- **Permissibility Status:** ... (clear plain-English explanation)\n"

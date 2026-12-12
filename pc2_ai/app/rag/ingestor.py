@@ -80,6 +80,10 @@ def _extract_pages_from_html_or_json(path: Path) -> List[Dict[str, Any]]:
                 return [{"page_number": 1, "text": text, "tables": []}]
         except Exception:
             pass
+    if path.suffix.lower() == ".xml":
+        soup = BeautifulSoup(raw[:250000], "xml")
+        text = soup.get_text("\n", strip=True)
+        return [{"page_number": 1, "text": text[:35000], "tables": []}]
     if path.suffix.lower() in {".html", ".htm"}:
         soup = BeautifulSoup(raw, "lxml")
         for tag in soup(["script", "style", "nav", "footer"]):
@@ -119,7 +123,7 @@ class DocumentIngestor:
         suf = path.suffix.lower()
         if suf == ".pdf":
             pages = _extract_pages_from_pdf(path, max_pages=max_pages)
-        elif suf in {".html", ".htm", ".json", ".txt", ".csv"}:
+        elif suf in {".html", ".htm", ".json", ".txt", ".csv", ".xml", ".md"}:
             pages = _extract_pages_from_html_or_json(path)
         else:
             return {"document_id": document_id, "status": "UNSUPPORTED_FORMAT", "chunks": 0}
@@ -267,6 +271,36 @@ class DocumentIngestor:
                             "max_pages": None,
                         }
                     )
+
+        # 4. UK-India CETA supplemental SPS/TBT/Preamble JSONs + WCO HS 2022-2028 + US BIS CCL + WTO China Profile
+        extra_docs = [
+            (ROOT_DIR / "backend" / "data" / "agreements" / "india_uk_ceta" / "chapter6_sps_content.json", "uk_india_ceta_ch6_sps", "GB-IN", "FTA_TEXT", "UK_INDIA_CETA", "https://www.gov.uk/government/collections/comprehensive-economic-and-trade-agreement-between-the-united-kingdom-and-india", "2026-07-15"),
+            (ROOT_DIR / "backend" / "data" / "agreements" / "india_uk_ceta" / "chapter7_tbt_content.json", "uk_india_ceta_ch7_tbt", "GB-IN", "FTA_TEXT", "UK_INDIA_CETA", "https://www.gov.uk/government/collections/comprehensive-economic-and-trade-agreement-between-the-united-kingdom-and-india", "2026-07-15"),
+            (ROOT_DIR / "backend" / "data" / "agreements" / "india_uk_ceta" / "preamble_content.json", "uk_india_ceta_preamble", "GB-IN", "FTA_TEXT", "UK_INDIA_CETA", "https://www.gov.uk/government/collections/comprehensive-economic-and-trade-agreement-between-the-united-kingdom-and-india", "2026-07-15"),
+            (ROOT_DIR / "backend" / "data" / "agreements" / "apta" / "3-3-Sectoral-RoO-of-APTA.pdf", "APTA_SECTORAL_ROO_ORIG", "CN-IN", "ANNEX_PSR", "APTA_PSA", "https://www.unescap.org/apta", "1976-06-17"),
+            (ROOT_DIR / "backend" / "data" / "agreements" / "apta" / "3-4-Sectoral-RoO-Transposed-to-WCO-HS-2017.pdf", "APTA_SECTORAL_ROO_HS2017", "CN-IN", "ANNEX_PSR", "APTA_PSA", "https://www.unescap.org/apta", "1976-06-17"),
+            (ROOT_DIR / "backend" / "data" / "raw" / "china" / "WTO_China_Tariff_Profile_CN_E.pdf", "WTO_CHINA_TARIFF_PROFILE_2025", "CN", "TARIFF_PROFILE", None, "https://www.wto.org/english/res_e/statis_e/daily_update_e/tariff_profiles/CN_e.pdf", "2025-01-01"),
+            (ROOT_DIR / "backend" / "data" / "raw" / "nomenclature" / "us_bis_ccl_part774_2026-12-03.xml", "US_BIS_CCL_PART774", "US", "REGULATORY", None, "https://www.ecfr.gov/current/title-15/subtitle-B/chapter-VII/subchapter-C/part-774", "2026-12-03"),
+            (ROOT_DIR / "backend" / "data" / "raw" / "nomenclature" / "table-i-correlating-the-hs-2028-version-to-the-hs-2022-version.pdf", "WCO_HS2028_2022_CORR_I", "GLOBAL", "NOMENCLATURE", None, "https://www.wcoomd.org/", "2028-01-01"),
+            (ROOT_DIR / "backend" / "data" / "raw" / "nomenclature" / "tables-ii-correlating-the-hs-2022-version-to-the-hs-2028-version.pdf", "WCO_HS2022_2028_CORR_II", "GLOBAL", "NOMENCLATURE", None, "https://www.wto.org/", "2028-01-01"),
+        ]
+        seen_ids = {t["document_id"] for t in targets}
+        for ep, edoc, ec, etype, eag, eurl, eeff in extra_docs:
+            if ep.exists() and edoc not in seen_ids:
+                seen_ids.add(edoc)
+                targets.append(
+                    {
+                        "path": ep,
+                        "document_id": edoc,
+                        "country": ec,
+                        "document_type": etype,
+                        "agreement_id": eag,
+                        "source_url": eurl,
+                        "effective_from": eeff,
+                        "verification_status": "OFFICIAL_DOCUMENT",
+                        "max_pages": 25,
+                    }
+                )
 
         indexed = 0
         skipped = 0
