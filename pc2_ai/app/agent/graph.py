@@ -57,8 +57,147 @@ def _resolve_country_token(raw: str) -> Optional[str]:
     return None
 
 
+def _parse_inline_bom_from_query(
+    query: str,
+    hs_code: Optional[str],
+    product_name: Optional[str],
+) -> Optional[Dict[str, Any]]:
+    """
+    Parse tab-separated or CSV BOM component rows pasted directly into Copilot chat.
+    Handles full 17-column spreadsheet pastes (e.g. Excel copy-paste with Component Name, HS Code, Quantity, Unit Price, Total Line Cost, Country of Origin...).
+    """
+    lines = [ln.strip("\r") for ln in (query or "").splitlines() if ln.strip()]
+    tab_lines = [ln for ln in lines if ln.count("\t") >= 5]
+    if not tab_lines:
+        return None
+
+    def _split_row(ln: str) -> List[str]:
+        return [c.strip() for c in ln.split("\t")]
+
+    header_idx = -1
+    headers: List[str] = []
+    for i, ln in enumerate(tab_lines):
+        cells = [c.lower() for c in _split_row(ln)]
+        if any("component" in c for c in cells) and any("hs" in c or "origin" in c or "cost" in c or "price" in c for c in cells):
+            header_idx = i
+            headers = cells
+            break
+
+    data_rows = tab_lines[header_idx + 1 :] if header_idx >= 0 else tab_lines
+    if not data_rows:
+        return None
+
+    def _col(row: List[str], candidates: tuple[str, ...], default_idx: int) -> str:
+        if headers:
+            for cand in candidates:
+                for idx, h in enumerate(headers):
+                    if cand in h and idx < len(row):
+                        return row[idx]
+        return row[default_idx] if default_idx < len(row) else ""
+
+    def _num(val: str) -> Optional[float]:
+        cleaned = re.sub(r"[^0-9.\-]", "", val or "")
+        if not cleaned:
+            return None
+        try:
+            return float(cleaned)
+        except ValueError:
+            return None
+
+    iso_map = {
+        "india": "IN", "in": "IN",
+        "china": "CN", "cn": "CN",
+        "japan": "JP", "jp": "JP",
+        "united kingdom": "GB", "uk": "GB", "gb": "GB",
+        "united states": "US", "usa": "US", "us": "US",
+        "germany": "DE", "de": "DE",
+        "south korea": "KR", "korea": "KR", "kr": "KR",
+        "taiwan": "TW", "tw": "TW",
+    }
+
+    components: List[Dict[str, Any]] = []
+    total_cost_sum = 0.0
+    bom_currency = "INR"
+    for ln in data_rows:
+        row = _split_row(ln)
+        if len(row) < 6:
+            continue
+        cname = _col(row, ("component name", "component"), 0)
+        if not cname or cname.lower() in {"component name", "item"}:
+            continue
+        hs_raw = _col(row, ("hs code", "hs_code", "hs"), 2)
+        hs_digits = re.sub(r"\D", "", hs_raw)[:8] or None
+        qty = _num(_col(row, ("quantity", "qty"), 4)) or 1.0
+        unit = _col(row, ("unit",), 5) or "pcs"
+        unit_price = _num(_col(row, ("unit price", "unit_price"), 6))
+        line_cost = _num(_col(row, ("total line cost", "total cost", "line cost", "component_cost"), 7))
+        if line_cost is None and unit_price is not None:
+            line_cost = round(unit_price * qty, 4)
+        curr = (_col(row, ("currency", "curr"), 8) or "INR").upper()
+        if curr in {"INR", "USD", "GBP", "EUR", "CNY"}:
+            bom_currency = curr
+        origin_code_raw = _col(row, ("origin country code", "country code", "coo code"), 10)
+        declared_origin_raw = _col(row, ("declared country", "country of origin", "origin"), 9)
+        coo = (
+            iso_map.get(origin_code_raw.lower())
+            or (origin_code_raw.upper()[:2] if len(origin_code_raw.strip()) == 2 else None)
+            or iso_map.get(declared_origin_raw.lower())
+        )
+        orig_stat = (_col(row, ("origin status",), 11) or "DECLARED").upper()
+        if orig_stat not in {"ORIGINATING", "NON_ORIGINATING", "DECLARED", "DECLARED_TEST", "UNKNOWN"}:
+            orig_stat = "DECLARED"
+        sup_name = _col(row, ("supplier name", "supplier"), 12) or None
+        sup_country = _col(row, ("supplier country",), 13)
+        sup_iso = iso_map.get(sup_country.lower()) or (sup_country.upper()[:2] if len(sup_country.strip()) == 2 else coo)
+        mfg_proc = _col(row, ("manufacturing process", "process"), 15) or None
+        ev_ref = _col(row, ("evidence reference", "evidence"), 16) or None
+
+        if line_cost is not None:
+            total_cost_sum += line_cost
+
+        components.append(
+            {
+                "component_name": cname,
+                "hs_code": hs_digits,
+                "quantity": qty,
+                "unit": unit,
+                "unit_price": unit_price,
+                "component_cost": line_cost,
+                "cost_basis": "LINE_ITEM_TOTAL" if line_cost is not None else "UNKNOWN",
+                "currency": curr,
+                "country_of_origin": coo,
+                "origin_country_code": coo,
+                "origin_status": orig_stat,
+                "supplier_name": sup_name,
+                "supplier_country": sup_iso,
+                "manufacturing_process": mfg_proc,
+                "evidence_reference": ev_ref,
+            }
+        )
+
+    if not components:
+        return None
+
+    m_exw = re.search(r"(?:exw|ex[-_\s]?works|fob|product value)\s*[:=]?\s*(?:rs\.?|inr|usd|gbp|\$|₹|£)?\s*([0-9,]+(?:\.[0-9]+)?)", query, re.IGNORECASE)
+    exw_val = float(m_exw.group(1).replace(",", "")) if m_exw else (round(total_cost_sum, 2) if total_cost_sum > 0 else None)
+
+    return {
+        "product_name": product_name or f"Custom Inline BOM ({len(components)} components)",
+        "hs_code": hs_code or components[0].get("hs_code") or "850760",
+        "ex_works_price": exw_val,
+        "final_product_value": exw_val,
+        "currency": bom_currency,
+        "source_dataset": "COPILOT_INLINE_PASTE",
+        "verification_status": "USER_UPLOADED",
+        "components": components,
+    }
+
+
 def _heuristic_extract(query: str, overrides: Dict[str, Any]) -> Dict[str, Any]:
-    q_low = query.lower()
+    # Strip pasted TSV spreadsheet rows before scanning natural-language country corridor phrases
+    clean_lines = [ln for ln in (query or "").splitlines() if ln.count("\t") < 4]
+    clean_query = "\n".join(clean_lines) if clean_lines else ""
+    q_low = clean_query.lower()
     exp = overrides.get("exporting_country") or overrides.get("export_country")
     imp = overrides.get("importing_country") or overrides.get("import_country")
     jur = overrides.get("import_jurisdiction")
@@ -119,11 +258,19 @@ def _heuristic_extract(query: str, overrides: Dict[str, Any]) -> Dict[str, Any]:
                 hs_code = cand
 
     prod_name = overrides.get("product_name")
+    full_low = (query or "").lower()
     for kws, default_hs, label in PRODUCT_HINTS:
-        if any(k in q_low for k in kws):
+        if any(k in full_low for k in kws):
             hs_code = hs_code or default_hs
             prod_name = prod_name or label
             break
+
+    if not exp and overrides.get("fallback_export_country"):
+        exp = overrides.get("fallback_export_country")
+    if not imp and overrides.get("fallback_import_country"):
+        imp = overrides.get("fallback_import_country")
+    if not jur and overrides.get("fallback_import_jurisdiction"):
+        jur = overrides.get("fallback_import_jurisdiction")
 
     ass_date = overrides.get("assessment_date")
     if not ass_date:
@@ -167,24 +314,26 @@ class TradeAgentOrchestrator:
         q = state["user_query"]
         ov = state.get("context_overrides") or {}
         heur = _heuristic_extract(q, ov)
+        inline_bom = ov.get("bom") or _parse_inline_bom_from_query(q, heur.get("hs_code"), heur.get("product_name"))
 
         model_name = await self.ollama.resolve_chat_model()
-        # Skip redundant LLM entity-extraction pass when corridor + HS are already deterministically resolved
-        has_complete_cues = bool(heur.get("export_country") and heur.get("import_country") and heur.get("hs_code"))
-        if has_complete_cues and (bool(ov.get("exporting_country") and ov.get("importing_country")) or len(q) > 240):
+        # Skip redundant LLM entity-extraction pass when corridor + HS (or inline BOM + fallback corridor) are resolved
+        has_complete_cues = bool(heur.get("export_country") and heur.get("import_country") and (heur.get("hs_code") or inline_bom))
+        if has_complete_cues and (bool(ov.get("exporting_country") and ov.get("importing_country")) or inline_bom or len(q) > 240):
             return {
                 "intent": heur["intent"],
                 "export_country": heur["export_country"],
                 "import_country": heur["import_country"],
                 "import_jurisdiction": heur["import_jurisdiction"],
-                "product_name": heur["product_name"],
-                "hs_code": heur["hs_code"],
+                "product_name": heur["product_name"] or (inline_bom.get("product_name") if inline_bom else None),
+                "hs_code": heur["hs_code"] or (inline_bom.get("hs_code") if inline_bom else None),
                 "assessment_date": heur["assessment_date"],
+                "inline_bom_payload": inline_bom,
                 "model_used": model_name,
                 "decision_trace": self._trace(
                     state,
                     "1.query_understanding",
-                    f"fast-resolved route={heur['export_country']}->{heur['import_country']}, hs={heur['hs_code']}",
+                    f"fast-resolved route={heur['export_country']}->{heur['import_country']}, hs={heur['hs_code']}, inline_bom={len(inline_bom['components']) if inline_bom else 0}",
                     t0,
                 ),
             }
@@ -226,6 +375,7 @@ class TradeAgentOrchestrator:
             "product_name": pname,
             "hs_code": hs,
             "assessment_date": adate,
+            "inline_bom_payload": inline_bom,
             "model_used": model_name,
             "decision_trace": self._trace(state, "1.query_understanding", f"intent={intent}, route={exp}->{imp}, hs={hs}", t0),
         }
@@ -233,15 +383,16 @@ class TradeAgentOrchestrator:
     async def node_2_entity_extraction(self, state: AgentState) -> Dict[str, Any]:
         t0 = time.time()
         ov = state.get("context_overrides") or {}
-        bom_id = ov.get("bom_id") or state.get("bom_id")
+        inline_bom = state.get("inline_bom_payload") or ov.get("bom")
+        bom_id = None if inline_bom else (ov.get("bom_id") or state.get("bom_id"))
         entities = list(ov.get("entity_names") or [])
         hist_ctx = (state.get("context_overrides") or {}).get("_prev_context") or {}
         exp = state.get("export_country") or hist_ctx.get("export_country")
         imp = state.get("import_country") or hist_ctx.get("import_country")
         hs = state.get("hs_code") or hist_ctx.get("hs_code")
         pname = state.get("product_name") or hist_ctx.get("product_name")
-        # Only inherit previous bom_id if the product/HS code hasn't changed!
-        if not bom_id and hist_ctx.get("bom_id") and (not state.get("hs_code") or state.get("hs_code") == hist_ctx.get("hs_code")):
+        # Only inherit previous bom_id if no inline BOM was supplied and HS code hasn't changed!
+        if not inline_bom and not bom_id and hist_ctx.get("bom_id") and (not state.get("hs_code") or state.get("hs_code") == hist_ctx.get("hs_code")):
             bom_id = hist_ctx.get("bom_id")
         return {
             "export_country": exp,
@@ -249,8 +400,9 @@ class TradeAgentOrchestrator:
             "hs_code": hs,
             "product_name": pname,
             "bom_id": bom_id,
+            "inline_bom_payload": inline_bom,
             "entity_names": entities,
-            "decision_trace": self._trace(state, "2.trade_entity_extraction", f"bom_id={bom_id}, entities={len(entities)}", t0),
+            "decision_trace": self._trace(state, "2.trade_entity_extraction", f"bom_id={bom_id}, inline_bom={bool(inline_bom)}, entities={len(entities)}", t0),
         }
 
     async def node_3_input_validation(self, state: AgentState) -> Dict[str, Any]:
@@ -386,9 +538,10 @@ class TradeAgentOrchestrator:
 
     async def node_10_deterministic_compliance(self, state: AgentState) -> Dict[str, Any]:
         t0 = time.time()
+        inline_bom = state.get("inline_bom_payload")
         bom_id = state.get("bom_id")
-        bom_obj = None
-        if state.get("use_tools", True):
+        bom_obj = inline_bom
+        if state.get("use_tools", True) and not inline_bom:
             if bom_id:
                 res = await self.tools.get_product_bom(bom_id=bom_id)
                 bom_obj = res.get("bom")
@@ -405,10 +558,15 @@ class TradeAgentOrchestrator:
                     else:
                         bom_obj = next((b for b in costed if "high" not in b.get("product_name", "").lower()), costed[0])
                     bom_id = bom_obj.get("bom_id")
+        detail_msg = (
+            f"parsed_inline_bom({len(inline_bom['components'])} components, EXW={inline_bom.get('ex_works_price')} {inline_bom.get('currency')})"
+            if inline_bom
+            else f"resolved_bom={bom_id}"
+        )
         return {
-            "bom_id": bom_id,
+            "bom_id": None if inline_bom else bom_id,
             "bom_data": bom_obj,
-            "decision_trace": self._trace(state, "10.deterministic_compliance", f"resolved_bom={bom_id}", t0),
+            "decision_trace": self._trace(state, "10.deterministic_compliance", detail_msg, t0),
         }
 
     async def node_11_tariff_and_landed_cost(self, state: AgentState) -> Dict[str, Any]:
@@ -416,12 +574,13 @@ class TradeAgentOrchestrator:
         if not state.get("use_tools", True):
             return {"trade_decision": None, "decision_trace": self._trace(state, "11.tariff_landed_cost", "skipped (tools=false)", t0)}
         ov = state.get("context_overrides") or {}
+        inline_bom = state.get("inline_bom_payload") or ov.get("bom")
         decision = await self.tools.calculate_landed_cost(
             importing_country=state.get("import_country") or "GB",
             exporting_country=state.get("export_country") or "IN",
             hs_code=state.get("hs_code") or "850760",
-            bom_id=state.get("bom_id"),
-            bom_payload=ov.get("bom"),
+            bom_id=None if inline_bom else state.get("bom_id"),
+            bom_payload=inline_bom,
             product_name=state.get("product_name"),
             agreement_id=ov.get("agreement_id"),
             import_jurisdiction=state.get("import_jurisdiction"),

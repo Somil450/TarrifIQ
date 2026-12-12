@@ -127,6 +127,9 @@ export const AICopilot: React.FC = () => {
       : {
           bom_id: selectedBomId || undefined,
           freight_cost: freightCost ? Number(freightCost) : undefined,
+          fallback_export_country: exportCountry || undefined,
+          fallback_import_country: importCountry || undefined,
+          fallback_import_jurisdiction: importCountry === 'GB' ? importJurisdiction : importCountry,
         }
 
     try {
@@ -511,18 +514,24 @@ export const AICopilot: React.FC = () => {
             )}
           </div>
 
-          <div className="p-3 border-t border-white/[0.08] bg-[#0e1015] flex gap-2">
-            <input
+          <div className="p-3 border-t border-white/[0.08] bg-[#0e1015] flex items-end gap-2">
+            <textarea
               value={input}
+              rows={2}
               onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && void handleSend()}
-              placeholder="Ask about export permissibility, FTA eligibility, duties, or sourcing..."
-              className="flex-1 bg-[#07080a] border border-white/[0.1] rounded px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  void handleSend()
+                }
+              }}
+              placeholder="Ask a question or paste BOM rows (Enter to send, Shift+Enter for new line)..."
+              className="flex-1 bg-[#07080a] border border-white/[0.1] rounded px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60 resize-none"
             />
             <button
               onClick={() => void handleSend()}
               disabled={sending || !input.trim()}
-              className="px-3.5 py-2 rounded bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+              className="px-3.5 py-2.5 rounded bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0"
             >
               <Send className="w-3.5 h-3.5" /> Ask
             </button>

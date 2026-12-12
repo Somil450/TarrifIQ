@@ -38,6 +38,7 @@ class AgentState(TypedDict, total=False):
     psr_rules: List[Dict[str, Any]]
     tariff_data: Dict[str, Any]
     bom_data: Optional[Dict[str, Any]]
+    inline_bom_payload: Optional[Dict[str, Any]]
     trade_decision: Optional[Dict[str, Any]]
     alternative_sourcing: List[Dict[str, Any]]
 
