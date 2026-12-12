@@ -19,7 +19,7 @@ from app.database.models import (
     TradeRestriction,
 )
 from app.knowledge_graph.graph_builder import rebuild_knowledge_graph
-from app.knowledge_graph.graph_queries import reconstruct_evidence_paths
+from app.knowledge_graph.graph_queries import build_focused_trade_subgraph, reconstruct_evidence_paths
 from app.normalization.country_mapper import normalize_country_code, normalize_jurisdiction
 from app.normalization.hs_normalizer import try_normalize_hs_code
 
@@ -383,6 +383,44 @@ def run_complete_trade_decision(
     if historical_note:
         missing_info.append(historical_note)
 
+    focused_subgraph = build_focused_trade_subgraph(
+        backend=kg_res.get("backend") or "embedded_fallback",
+        product_name=analysis_obj.product_name,
+        hs_code=hs_digits,
+        export_country=exp,
+        import_country=imp,
+        import_jurisdiction=jur,
+        components=(shift_res.get("component_checks") or [])
+        if not bom_obj
+        else [
+            {
+                "component_name": c.component_name,
+                "hs_code": c.hs_code,
+                "origin_country_code": getattr(c, "origin_country_code", None) or normalize_country_code(c.country_of_origin),
+                "country_of_origin": c.country_of_origin,
+                "origin_status": c.origin_status,
+                "component_cost": c.component_cost,
+                "currency": c.currency,
+            }
+            for c in bom_obj.components
+        ],
+        agreement_name=ag_obj.short_name if ag_obj else None,
+        agreement_status=ag_obj.status if ag_obj else None,
+        fta_status=fta_status,
+        rule_id=analysis_obj.rule_applied_id,
+        rule_summary=analysis_obj.rule_summary,
+        calculated_qvc=rvc_res.get("calculated_pct"),
+        required_qvc=rvc_res.get("threshold_pct"),
+        mfn_rate_text=(analysis_obj.tariff_comparison or {}).get("mfn_rate_text"),
+        pref_rate_text=(analysis_obj.tariff_comparison or {}).get("preferential_rate_text"),
+        additional_duties=duty_assessment.get("additional_duties") or [],
+        restrictions=permissibility.get("restrictions") or permissibility.get("prohibitions") or [],
+        licences=permissibility.get("required_licences") or [],
+        final_trade_decision=final_decision,
+        estimated_landed_cost=duty_assessment.get("estimated_landed_cost"),
+        currency=duty_assessment.get("currency") or "INR",
+    )
+
     required_docs = list(permissibility.get("required_documents", []))
     if fta_status == "ELIGIBLE" and ag_obj:
         required_docs.append({"document": f"Origin Declaration / Certificate of Origin ({ag_obj.short_name})", "authority": "Exporter / Authorized Body", "country": exp})
@@ -432,11 +470,7 @@ def run_complete_trade_decision(
         "alternative_scenarios": alt_scenarios,
         "sourcing_optimization_summary": sourcing_summary,
         "knowledge_graph_paths": kg_res.get("qualification_paths", []),
-        "knowledge_graph_subgraph": {
-            "backend": kg_res.get("backend"),
-            "nodes": kg_res.get("nodes", []),
-            "edges": kg_res.get("edges", []),
-        },
+        "knowledge_graph_subgraph": focused_subgraph,
         "calculation_trace": [
             *duty_assessment.get("calculation_trace", []),
             *(

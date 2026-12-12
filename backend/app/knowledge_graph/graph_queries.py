@@ -606,6 +606,183 @@ def query_corridor_graph(
     }
 
 
+def build_focused_trade_subgraph(
+    *,
+    backend: str,
+    product_name: str,
+    hs_code: str,
+    export_country: str,
+    import_country: str,
+    import_jurisdiction: Optional[str],
+    components: List[Dict[str, Any]],
+    agreement_name: Optional[str],
+    agreement_status: Optional[str],
+    fta_status: str,
+    rule_id: Optional[str],
+    rule_summary: Optional[str],
+    calculated_qvc: Optional[float],
+    required_qvc: Optional[float],
+    mfn_rate_text: Optional[str],
+    pref_rate_text: Optional[str],
+    additional_duties: List[Dict[str, Any]],
+    restrictions: List[Dict[str, Any]],
+    licences: List[Dict[str, Any]],
+    final_trade_decision: str,
+    estimated_landed_cost: Optional[float],
+    currency: str,
+) -> Dict[str, Any]:
+    """
+    Construct a crystal-clear, zero-noise multi-hop Knowledge Graph subgraph specific
+    to the evaluated product, BOM component origins, bilateral corridor, FTA/MFN rules, and verdict.
+    """
+    COUNTRY_LABEL = {"IN": "India", "CN": "China", "GB": "United Kingdom", "US": "United States", "JP": "Japan", "DE": "Germany", "KR": "South Korea", "TW": "Taiwan"}
+    nodes: Dict[str, Dict[str, Any]] = {}
+    edges: List[Dict[str, Any]] = []
+    seen_edges: Set[str] = set()
+
+    def add_node(nid: str, label: str, props: Dict[str, Any]) -> None:
+        if nid not in nodes:
+            nodes[nid] = {"id": nid, "label": label, "properties": props}
+
+    def add_edge(src: str, rel: str, dst: str) -> None:
+        k = f"{src}|{rel}|{dst}"
+        if k not in seen_edges and src in nodes and dst in nodes:
+            seen_edges.add(k)
+            edges.append({"source": src, "target": dst, "type": rel, "key": k})
+
+    exp = (export_country or "IN").upper()
+    imp = (import_country or "GB").upper()
+    jur = (import_jurisdiction or imp).upper()
+    hs = "".join(ch for ch in (hs_code or "") if ch.isdigit()) or "850760"
+
+    # Col 2 (Product & Corridor Countries)
+    prod_id = f"assess_product:{hs}"
+    add_node(prod_id, "Product", {"name": product_name, "hs_code": hs, "currency": currency})
+    exp_node_id = f"corridor_exp:{exp}"
+    add_node(exp_node_id, "Country", {"iso2": f"Exp: {exp}", "name": f"{COUNTRY_LABEL.get(exp, exp)} (Exporter)", "role": "EXPORTING_COUNTRY"})
+    imp_node_id = f"corridor_imp:{jur}"
+    add_node(imp_node_id, "CustomsTerritory" if jur != imp else "Country", {"iso2": f"Imp: {jur}", "name": f"{COUNTRY_LABEL.get(imp, imp)} ({jur})", "role": "IMPORTING_DESTINATION"})
+    add_edge(exp_node_id, "EXPORTS_TO", imp_node_id)
+    add_edge(prod_id, "EXPORTS_TO", imp_node_id)
+
+    # Col 1 (BOM Components) -> Col 0 (Origin Countries)
+    ranked_comps = sorted(
+        components or [],
+        key=lambda c: (0 if str(c.get("origin_status", "")).upper() != "ORIGINATING" else 1, -float(c.get("component_cost") or 0.0)),
+    )
+    shown_comps = ranked_comps[:8]
+    for idx, c in enumerate(shown_comps):
+        cname = str(c.get("component_name") or f"Component {idx + 1}")
+        orig = str(c.get("origin_country_code") or c.get("country_of_origin") or "UNKNOWN").upper()[:2]
+        cost_val = c.get("component_cost")
+        c_curr = c.get("currency") or currency
+        cost_str = f"{round(float(cost_val), 0):.0f} {c_curr}" if cost_val is not None else "Cost N/A"
+        comp_id = f"assess_comp:{idx}"
+        short_cname = f"{cname[:18]} ({orig})" if orig != "UN" else cname[:22]
+        add_node(
+            comp_id,
+            "Component",
+            {
+                "name": short_cname,
+                "full_name": cname,
+                "hs_code": c.get("hs_code") or "N/A",
+                "origin": orig,
+                "origin_status": c.get("origin_status"),
+                "cost": cost_str,
+            },
+        )
+        add_edge(prod_id, "CONTAINS", comp_id)
+        if orig and orig != "UN":
+            orig_id = f"origin_country:{orig}"
+            add_node(orig_id, "Country", {"iso2": f"Origin: {orig}", "name": COUNTRY_LABEL.get(orig, orig)})
+            add_edge(comp_id, "ORIGINATES_IN", orig_id)
+
+    if len(ranked_comps) > len(shown_comps):
+        extra_id = "assess_comp:extra"
+        add_node(extra_id, "Component", {"name": f"+{len(ranked_comps) - len(shown_comps)} more parts"})
+        add_edge(prod_id, "CONTAINS", extra_id)
+
+    # Col 3 (HSCode & TradeAgreement)
+    hs_node_id = f"assess_hs:{hs}"
+    add_node(hs_node_id, "HSCode", {"code": f"HS {hs}", "hs_code": hs})
+    add_edge(prod_id, "CLASSIFIED_UNDER", hs_node_id)
+
+    ag_node_id = "assess_fta:active"
+    add_node(
+        ag_node_id,
+        "TradeAgreement",
+        {"short_name": agreement_name or "No FTA (MFN)", "status": agreement_status or "MFN_ONLY"},
+    )
+    add_edge(exp_node_id, "PARTY_TO", ag_node_id)
+    add_edge(imp_node_id, "PARTY_TO", ag_node_id)
+
+    # Col 4 (RulesOfOrigin, TariffRate, AdditionalDuty, TradeRestriction)
+    rule_node_id = "assess_rule:active"
+    qvc_txt = f" ({calculated_qvc}% vs {required_qvc}%)" if calculated_qvc is not None and required_qvc is not None else ""
+    add_node(
+        rule_node_id,
+        "RulesOfOrigin",
+        {
+            "rule_id": f"{fta_status}{qvc_txt}",
+            "summary": rule_summary or "Standard MFN (No PSR)",
+            "rule_code": rule_id or "MFN",
+        },
+    )
+    add_edge(ag_node_id, "CONTAINS", rule_node_id)
+    add_edge(rule_node_id, "APPLIES_TO", hs_node_id)
+
+    tariff_node_id = "assess_tariff:active"
+    add_node(
+        tariff_node_id,
+        "TariffRate",
+        {
+            "mfn_rate_text": f"MFN {mfn_rate_text or 'N/A'} | Pref {pref_rate_text or 'N/A'}",
+            "mfn": mfn_rate_text,
+            "preferential": pref_rate_text,
+        },
+    )
+    add_edge(tariff_node_id, "APPLIES_TO", hs_node_id)
+
+    for ad_idx, ad in enumerate((additional_duties or [])[:2]):
+        ad_id = f"assess_add_duty:{ad_idx}"
+        add_node(ad_id, "AdditionalDuty", {"duty_name": f"{ad.get('name', 'Tax')[:18]} ({ad.get('rate_text', '')})"})
+        add_edge(hs_node_id, "SUBJECT_TO_ADDITIONAL_DUTY", ad_id)
+
+    for r_idx, rest in enumerate((restrictions or [])[:2]):
+        r_lbl = "ProhibitedProduct" if rest.get("restriction_type") == "PROHIBITED" else "TradeRestriction"
+        r_id = f"assess_rest:{r_idx}"
+        add_node(r_id, r_lbl, {"title": str(rest.get("title") or "Trade Measure")[:24], "authority": rest.get("authority")})
+        add_edge(hs_node_id, "PROHIBITED_BY" if r_lbl == "ProhibitedProduct" else "RESTRICTED_BY", r_id)
+
+    # Col 5 (Import/Export Licences + Final Trade Decision)
+    for l_idx, lic in enumerate((licences or [])[:3]):
+        lic_name = str(lic.get("licence") or "Required Licence")
+        lic_id = f"assess_lic:{l_idx}"
+        add_node(lic_id, "ImportLicence", {"licence_name": lic_name[:22], "country": lic.get("country"), "authority": lic.get("authority")})
+        add_edge(imp_node_id, "REQUIRES_LICENCE", lic_id)
+
+    possible_tag = (
+        "POSSIBLE: NO"
+        if final_trade_decision == "TRADE_PROHIBITED"
+        else ("UNDETERMINED" if final_trade_decision in {"TRADE_STATUS_UNDETERMINED", "REQUIRES_HUMAN_REVIEW"} else "POSSIBLE: YES")
+    )
+    landed_str = f"{estimated_landed_cost} {currency}" if estimated_landed_cost is not None else "Landed N/A"
+    verdict_id = "assess_verdict:final"
+    add_node(
+        verdict_id,
+        "TradeDecision",
+        {
+            "name": f"{possible_tag} · {landed_str}",
+            "final_trade_decision": final_trade_decision,
+            "landed_cost": landed_str,
+        },
+    )
+    add_edge(rule_node_id, "EVALUATES", verdict_id)
+    add_edge(tariff_node_id, "EVALUATES", verdict_id)
+
+    return {"backend": backend, "nodes": list(nodes.values()), "edges": edges}
+
+
 def validate_current_graph(client: KnowledgeGraphClient = graph_client) -> Dict[str, Any]:
     """Validate the entire materialized Knowledge Graph against the TarrifIQ Ontology."""
     full = client.get_full_graph(limit_nodes=5000)

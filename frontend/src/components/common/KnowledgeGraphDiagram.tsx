@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, GitBranch, Maximize2, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowRight, GitBranch, Maximize2, Minimize2, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
 import type { GraphEdge, GraphNode } from '../../types'
 
 export const KG_LABEL_COLORS: Record<string, string> = {
@@ -24,11 +24,12 @@ export const KG_LABEL_COLORS: Record<string, string> = {
   LegalClause: '#ec4899',
   RegulatoryAuthority: '#818cf8',
   ComplianceAssessment: '#10b981',
+  TradeDecision: '#10b981',
 }
 
 const COLUMN_ORDER: Record<string, number> = {
   Country: 0,
-  CustomsTerritory: 0,
+  CustomsTerritory: 2,
   Supplier: 0,
   Component: 1,
   ManufacturingProcess: 1,
@@ -48,24 +49,32 @@ const COLUMN_ORDER: Record<string, number> = {
   LegalDocument: 5,
   LegalClause: 5,
   ComplianceAssessment: 5,
+  TradeDecision: 5,
 }
 
 const COLUMN_HEADERS = [
-  '01 ORIGIN & SUPPLY',
-  '02 BOM & PROCESS',
-  '03 PRODUCT & ROUTE',
-  '04 HS & TREATY',
+  '01 COMPONENT ORIGINS',
+  '02 BOM COMPONENTS',
+  '03 PRODUCT & CORRIDOR',
+  '04 HS CODE & FTA',
   '05 RULES & TARIFFS',
-  '06 EVIDENCE & LICENCE',
+  '06 LICENCES & VERDICT',
 ]
+
+function getColumnForNode(node: GraphNode): number {
+  if (node.id.startsWith('corridor_exp:')) return 2
+  if (node.id.startsWith('corridor_imp:')) return 2
+  if (node.id.startsWith('origin_country:')) return 0
+  return COLUMN_ORDER[node.label] ?? 3
+}
 
 function nodeDisplayText(node: GraphNode): string {
   const p = node.properties || {}
   return String(
-    p.iso2 ||
-      p.corridor_id ||
-      p.short_name ||
+    p.short_name ||
       p.name ||
+      p.iso2 ||
+      p.corridor_id ||
       p.code ||
       p.rule_id ||
       p.licence_name ||
@@ -99,6 +108,7 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
+  const [expanded, setExpanded] = useState(false)
   const dragRef = useRef<{ active: boolean; x: number; y: number }>({ active: false, x: 0, y: 0 })
 
   useEffect(() => {
@@ -107,6 +117,7 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
       return
     }
     const root =
+      nodes.find((n) => n.label === 'TradeDecision') ||
       nodes.find((n) => n.label === 'Product') ||
       nodes.find((n) => n.label === 'TradeCorridor') ||
       nodes.find((n) => n.label === 'HSCode') ||
@@ -117,31 +128,33 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
   }, [nodes])
 
   const positioned = useMemo(() => {
-    const capped = (nodes || []).slice(0, 56)
-    const width = 1080
-    const height = Math.max(460, heightPx)
+    const capped = (nodes || []).slice(0, 48)
     const cols: Record<number, GraphNode[]> = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [] }
     capped.forEach((n) => {
-      const col = COLUMN_ORDER[n.label] ?? 3
-      cols[col].push(n)
+      cols[getColumnForNode(n)].push(n)
     })
 
+    const maxColCount = Math.max(...Object.values(cols).map((l) => l.length), 1)
+    const width = 1140
+    const baseHeight = expanded ? 640 : heightPx
+    const height = Math.max(baseHeight, maxColCount * 50 + 90)
+
     const coords: Record<string, { x: number; y: number }> = {}
-    const colXs = [92, 272, 452, 632, 812, 988]
+    const colXs = [95, 282, 470, 660, 850, 1042]
     Object.entries(cols).forEach(([colIdxStr, list]) => {
       const colIdx = Number(colIdxStr)
       const count = list.length
       if (count === 0) return
       const topPad = 62
-      const usableH = Math.max(240, height - 104)
+      const bottomPad = 36
+      const usableH = Math.max(200, height - topPad - bottomPad)
       list.forEach((node, idx) => {
         const y = count === 1 ? height / 2 : topPad + (usableH * idx) / Math.max(1, count - 1)
-        const staggerX = (idx % 2 === 1 && count > 6 ? 12 : 0) - (idx % 2 === 0 && count > 6 ? 12 : 0)
-        coords[node.id] = { x: colXs[colIdx] + staggerX, y }
+        coords[node.id] = { x: colXs[colIdx], y }
       })
     })
     return { nodes: capped, coords, width, height, colXs }
-  }, [nodes, heightPx])
+  }, [nodes, heightPx, expanded])
 
   const activeFocusId = hoveredId || selectedNode?.id || null
 
@@ -174,13 +187,13 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
     )
   }
 
-  return (
-    <div className="rounded-lg bg-[#0c0e12] border border-white/[0.08] overflow-hidden">
+  const renderGraphBody = (isModal: boolean) => (
+    <div className={`rounded-lg bg-[#0c0e12] border border-white/[0.08] overflow-hidden ${isModal ? 'w-full h-full flex flex-col' : ''}`}>
       {/* Header Bar */}
-      <div className="px-4 py-3 border-b border-white/[0.08] bg-[#0e1015] flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
+      <div className="px-4 py-3 border-b border-white/[0.08] bg-[#0e1015] flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
           <GitBranch className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span className="font-display text-sm font-semibold text-zinc-100">{title}</span>
+          <span className="font-display text-sm font-semibold text-zinc-100 truncate">{title}</span>
         </div>
         <div className="flex items-center gap-3">
           <span className="font-mono text-[11px] text-zinc-400 tabular-nums">
@@ -206,17 +219,25 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
                 setZoom(1)
                 setPan({ x: 0, y: 0 })
               }}
-              title="Reset view"
+              title="Reset zoom & pan"
               className="p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] border-l border-white/[0.08] transition-colors"
             >
-              <Maximize2 className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={() => setExpanded((v) => !v)}
+              title={expanded ? 'Exit full view' : 'Expand full view'}
+              className="px-2 py-1.5 text-zinc-300 hover:text-emerald-300 hover:bg-white/[0.06] border-l border-white/[0.08] transition-colors flex items-center gap-1 font-mono text-[10px]"
+            >
+              {expanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              <span>{expanded ? 'Close' : 'Expand'}</span>
             </button>
           </div>
         </div>
       </div>
 
       {/* Legend Strip */}
-      <div className="px-4 py-2 border-b border-white/[0.06] bg-[#090a0d] flex flex-wrap gap-1.5 text-[11px]">
+      <div className="px-4 py-2 border-b border-white/[0.06] bg-[#090a0d] flex flex-wrap gap-1.5 text-[11px] shrink-0">
         {activeLegend.map(([label, color]) => (
           <span
             key={label}
@@ -228,10 +249,11 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
         ))}
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12">
+      <div className={`grid grid-cols-1 ${isModal ? 'lg:grid-cols-12 flex-1 min-h-0' : 'xl:grid-cols-12'}`}>
         {/* Interactive Cubic-Bezier Topology Canvas */}
         <div
-          className="xl:col-span-8 bg-[#07080a] relative overflow-hidden cursor-grab active:cursor-grabbing select-none"
+          className={`${isModal ? 'lg:col-span-9 h-full' : 'xl:col-span-9'} bg-[#07080a] relative overflow-auto cursor-grab active:cursor-grabbing select-none`}
+          style={{ maxHeight: isModal ? 'calc(92vh - 110px)' : `${Math.max(heightPx, 460)}px` }}
           onMouseDown={(e) => {
             dragRef.current = { active: true, x: e.clientX - pan.x, y: e.clientY - pan.y }
           }}
@@ -248,22 +270,22 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
         >
           <svg
             viewBox={`0 0 ${positioned.width} ${positioned.height}`}
-            className="w-full block"
-            style={{ height: `${heightPx}px` }}
+            className="w-full min-w-[820px] block"
+            style={{ height: `${positioned.height}px` }}
           >
             <defs>
-              <pattern id="kg-dot-grid" width="22" height="22" patternUnits="userSpaceOnUse">
+              <pattern id={isModal ? 'kg-dot-grid-modal' : 'kg-dot-grid'} width="22" height="22" patternUnits="userSpaceOnUse">
                 <circle cx="1.5" cy="1.5" r="0.85" fill="rgba(255,255,255,0.08)" />
               </pattern>
-              <marker id="kgd-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto">
+              <marker id={isModal ? 'kgd-arrow-modal' : 'kgd-arrow'} viewBox="0 0 10 10" refX="10" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto">
                 <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="rgba(161,161,170,0.45)" />
               </marker>
-              <marker id="kgd-arrow-active" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+              <marker id={isModal ? 'kgd-arrow-active-modal' : 'kgd-arrow-active'} viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
                 <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981" />
               </marker>
             </defs>
 
-            <rect width={positioned.width} height={positioned.height} fill="url(#kg-dot-grid)" />
+            <rect width={positioned.width} height={positioned.height} fill={`url(#${isModal ? 'kg-dot-grid-modal' : 'kg-dot-grid'})`} />
 
             <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
               {/* Column Guides & Headers */}
@@ -281,11 +303,12 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
                   <text
                     x={cx}
                     y={20}
-                    fill="#71717a"
-                    fontSize="8.5"
+                    fill="#a1a1aa"
+                    fontSize="9"
+                    fontWeight="600"
                     fontFamily="JetBrains Mono, monospace"
                     textAnchor="middle"
-                    letterSpacing="0.08em"
+                    letterSpacing="0.06em"
                   >
                     {COLUMN_HEADERS[idx]}
                   </text>
@@ -299,23 +322,27 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
                 if (!s || !t) return null
                 const isHighlighted = activeFocusId && (e.source === activeFocusId || e.target === activeFocusId)
                 const dimmed = Boolean(activeFocusId && !isHighlighted)
-                const dx = (t.x - s.x) * 0.45
-                const d = `M ${s.x} ${s.y} C ${s.x + dx} ${s.y}, ${t.x - dx} ${t.y}, ${t.x} ${t.y}`
+                const dx = Math.abs(t.x - s.x) * 0.45 || 45
+                const d = `M ${s.x} ${s.y} C ${s.x + (t.x >= s.x ? dx : -dx)} ${s.y}, ${t.x - (t.x >= s.x ? dx : -dx)} ${t.y}, ${t.x} ${t.y}`
                 return (
-                  <g key={idx} style={{ opacity: dimmed ? 0.14 : 1, transition: 'opacity 180ms ease' }}>
+                  <g key={idx} style={{ opacity: dimmed ? 0.16 : 1, transition: 'opacity 180ms ease' }}>
                     <path
                       d={d}
                       fill="none"
-                      stroke={isHighlighted ? '#10b981' : 'rgba(161,161,170,0.28)'}
-                      strokeWidth={isHighlighted ? 1.8 : 1}
-                      markerEnd={isHighlighted ? 'url(#kgd-arrow-active)' : 'url(#kgd-arrow)'}
+                      stroke={isHighlighted ? '#10b981' : 'rgba(161,161,170,0.34)'}
+                      strokeWidth={isHighlighted ? 2 : 1.1}
+                      markerEnd={
+                        isHighlighted
+                          ? `url(#${isModal ? 'kgd-arrow-active-modal' : 'kgd-arrow-active'})`
+                          : `url(#${isModal ? 'kgd-arrow-modal' : 'kgd-arrow'})`
+                      }
                     />
                     {isHighlighted && (
                       <text
                         x={(s.x + t.x) / 2}
                         y={(s.y + t.y) / 2 - 5}
                         fill="#a7f3d0"
-                        fontSize="7.5"
+                        fontSize="8"
                         fontFamily="JetBrains Mono, monospace"
                         textAnchor="middle"
                       >
@@ -333,9 +360,9 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
                 const color = KG_LABEL_COLORS[node.label] || '#71717a'
                 const isSelected = selectedNode?.id === node.id
                 const isConnected = !activeFocusId || connectedNodeIds.has(node.id)
-                const display = nodeDisplayText(node).slice(0, 18)
-                const cardW = 128
-                const cardH = 30
+                const display = nodeDisplayText(node).slice(0, 21)
+                const cardW = 152
+                const cardH = 34
                 return (
                   <g
                     key={node.id}
@@ -347,7 +374,7 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
                     onMouseEnter={() => setHoveredId(node.id)}
                     onMouseLeave={() => setHoveredId(null)}
                     style={{
-                      opacity: isConnected ? 1 : 0.22,
+                      opacity: isConnected ? 1 : 0.24,
                       transition: 'opacity 180ms ease',
                       cursor: 'pointer',
                     }}
@@ -361,8 +388,8 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
                         rx={6}
                         fill="none"
                         stroke={color}
-                        strokeOpacity={0.55}
-                        strokeWidth={1.5}
+                        strokeOpacity={0.65}
+                        strokeWidth={1.6}
                       />
                     )}
                     <rect
@@ -371,32 +398,32 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
                       width={cardW}
                       height={cardH}
                       rx={4}
-                      fill={isSelected ? '#161920' : '#0f1116'}
-                      stroke={isSelected ? color : 'rgba(255,255,255,0.12)'}
-                      strokeWidth={isSelected ? 1.25 : 0.9}
+                      fill={isSelected ? '#161922' : '#0f1116'}
+                      stroke={isSelected ? color : 'rgba(255,255,255,0.14)'}
+                      strokeWidth={isSelected ? 1.3 : 0.95}
                     />
                     <rect
                       x={pos.x - cardW / 2}
                       y={pos.y - cardH / 2}
-                      width={3}
+                      width={3.5}
                       height={cardH}
                       rx={1.5}
                       fill={color}
                     />
                     <text
                       x={pos.x - cardW / 2 + 10}
-                      y={pos.y - 3}
-                      fill="#71717a"
-                      fontSize="7"
+                      y={pos.y - 4}
+                      fill="#9ca3af"
+                      fontSize="7.2"
                       fontFamily="JetBrains Mono, monospace"
                     >
-                      {node.label.toUpperCase().slice(0, 16)}
+                      {node.label.toUpperCase().slice(0, 18)}
                     </text>
                     <text
                       x={pos.x - cardW / 2 + 10}
-                      y={pos.y + 8.5}
-                      fill="#f4f4f5"
-                      fontSize="9"
+                      y={pos.y + 9}
+                      fill="#fafafa"
+                      fontSize="9.5"
                       fontWeight="500"
                       fontFamily="Plus Jakarta Sans, sans-serif"
                     >
@@ -410,7 +437,7 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
         </div>
 
         {/* Right Side Architectural Inspector */}
-        <div className="xl:col-span-4 border-t xl:border-t-0 xl:border-l border-white/[0.08] bg-[#0b0d11] p-4 space-y-4">
+        <div className={`${isModal ? 'lg:col-span-3 overflow-y-auto' : 'xl:col-span-3'} border-t xl:border-t-0 xl:border-l border-white/[0.08] bg-[#0b0d11] p-4 space-y-4`}>
           <div className="space-y-2.5">
             <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-500">
               <span>Node Inspector</span>
@@ -428,14 +455,14 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
                 <div className="font-display text-sm font-semibold text-zinc-100 break-words">
                   {nodeDisplayText(selectedNode)}
                 </div>
-                <div className="rounded border border-white/[0.07] bg-[#101217] divide-y divide-white/[0.06] max-h-36 overflow-y-auto text-[11px]">
+                <div className="rounded border border-white/[0.07] bg-[#101217] divide-y divide-white/[0.06] max-h-40 overflow-y-auto text-[11px]">
                   {Object.entries(selectedNode.properties || {})
                     .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== '')
                     .slice(0, 7)
                     .map(([k, v]) => (
                       <div key={k} className="px-2.5 py-1.5 flex items-center justify-between gap-2">
                         <span className="font-mono text-[10px] text-zinc-500">{k}</span>
-                        <span className="font-mono text-zinc-200 truncate max-w-[175px]">
+                        <span className="font-mono text-zinc-200 truncate max-w-[140px]">
                           {typeof v === 'object' ? JSON.stringify(v) : String(v)}
                         </span>
                       </div>
@@ -444,7 +471,7 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
 
                 <div>
                   <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500 mb-1.5">
-                    Connected Relationships ({connectedEdges.length})
+                    Edges ({connectedEdges.length})
                   </div>
                   <div className="max-h-28 overflow-y-auto space-y-1">
                     {connectedEdges.slice(0, 8).map((e, i) => (
@@ -468,7 +495,7 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
           {paths.length > 0 && (
             <div className="pt-3 border-t border-white/[0.08] space-y-2">
               <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-500">
-                Multi-Hop Evidence Paths ({paths.length})
+                Multi-Hop Paths ({paths.length})
               </div>
               <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
                 {paths.slice(0, 12).map((p, i) => (
@@ -485,5 +512,21 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
         </div>
       </div>
     </div>
+  )
+
+  return (
+    <>
+      {renderGraphBody(false)}
+      {expanded && (
+        <div
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm p-4 sm:p-6 flex items-center justify-center"
+          onClick={() => setExpanded(false)}
+        >
+          <div className="w-full max-w-[1440px] h-[92vh]" onClick={(e) => e.stopPropagation()}>
+            {renderGraphBody(true)}
+          </div>
+        </div>
+      )}
+    </>
   )
 }
