@@ -102,6 +102,8 @@ export const ComplianceReport: React.FC = () => {
   const navigate = useNavigate()
   const initialId = searchParams.get('analysisId')
 
+  const requestedBomId = searchParams.get('bomId')
+
   const { data: analyses, reload: reloadAnalyses } = useAsync(() => api.listAnalyses(), [])
   const { data: boms, reload: reloadBoms } = useAsync(() => api.listBoms(), [])
   const { data: corridors } = useAsync(() => api.listCorridors(), [])
@@ -115,7 +117,7 @@ export const ComplianceReport: React.FC = () => {
   const [importingCountry, setImportingCountry] = useState('GB')
   const [importJurisdiction, setImportJurisdiction] = useState('GB')
   const [hsCode, setHsCode] = useState('850760')
-  const [selectedBomId, setSelectedBomId] = useState('')
+  const [selectedBomId, setSelectedBomId] = useState(requestedBomId || '')
   const [rvcMethod, setRvcMethod] = useState('')
   const [assessmentDate, setAssessmentDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [running, setRunning] = useState(false)
@@ -155,6 +157,14 @@ export const ComplianceReport: React.FC = () => {
   }, [boms])
 
   useEffect(() => {
+    if (requestedBomId && sortedBoms.length > 0) {
+      const target = sortedBoms.find((b) => b.bom_id === requestedBomId)
+      if (target) {
+        setSelectedBomId(target.bom_id)
+        setHsCode(target.hs_code)
+        return
+      }
+    }
     if (sortedBoms.length > 0 && !selectedBomId) {
       const costedEv =
         sortedBoms.find(
@@ -171,7 +181,7 @@ export const ComplianceReport: React.FC = () => {
         sortedBoms[0]
       setSelectedBomId(costedEv.bom_id)
     }
-  }, [sortedBoms, selectedBomId])
+  }, [sortedBoms, selectedBomId, requestedBomId])
 
   useEffect(() => {
     if (initialId) {
