@@ -9,6 +9,7 @@ from app.knowledge_graph.graph_builder import rebuild_knowledge_graph
 from app.knowledge_graph.graph_queries import (
     discover_agreements_and_rules,
     discover_restrictions_and_sanctions,
+    query_corridor_graph,
     query_historical_regulations,
     query_product_graph,
     reconstruct_evidence_paths,
@@ -29,6 +30,15 @@ def api_get_full_graph(limit_nodes: int = Query(180, ge=10, le=500)):
 @router.get("/product/{product_id}")
 def api_get_product_graph(product_id: str):
     return query_product_graph(product_id)
+
+
+@router.get("/corridor")
+def api_get_corridor_graph(
+    exporting_country: str = Query("IN"),
+    importing_country: str = Query("GB"),
+    hs_code: Optional[str] = Query(None),
+):
+    return query_corridor_graph(exporting_country, importing_country, hs_code=hs_code)
 
 
 @router.get("/node/{node_id:path}")

@@ -70,11 +70,20 @@ def rebuild_knowledge_graph(db: Session, client: KnowledgeGraphClient = graph_cl
         doc_id = f"doc:{doc.doc_id}"
         client.upsert_node(doc_id, "LegalDocument", {"title": doc.title, "url": doc.source_url, "type": doc.doc_type})
 
-    # Keep focused PSR rules in graph (plus any matched by BOM HS prefixes)
-    bom_hs_prefixes = {b.hs_code[:4] for b in db.query(BOM).all() if b.hs_code}
+    # 2b. Focused OriginRules (keep HUMAN_VERIFIED, rules matching BOM/active HS prefixes, and APTA Rule 3a fallback)
+    all_boms = db.query(BOM).all()
+    bom_hs_prefixes = {b.hs_code[:4] for b in all_boms if b.hs_code} | {b.hs_code[:2] for b in all_boms if b.hs_code}
+    bom_hs_full = {b.hs_code for b in all_boms if b.hs_code} | {"850760", "854143", "854239", "847130", "851713", "850152", "620520"}
+    active_hs_4 = {h[:4] for h in bom_hs_full} | {a.hs_code[:4] for a in db.query(ComplianceAnalysis).all() if a.hs_code}
     rules = db.query(OriginRule).all()
     for r in rules:
-        if not (r.verification_status == "HUMAN_VERIFIED" or r.hs_code_prefix[:4] in bom_hs_prefixes or r.agreement_id == "APTA_PSA"):
+        pref = (r.hs_code_prefix or "").strip()
+        if not (
+            r.verification_status == "HUMAN_VERIFIED"
+            or pref == "ALL"
+            or pref[:4] in active_hs_4
+            or pref in bom_hs_prefixes
+        ):
             continue
         rule_id = f"rule:{r.rule_id}"
         client.upsert_node(
@@ -82,34 +91,41 @@ def rebuild_knowledge_graph(db: Session, client: KnowledgeGraphClient = graph_cl
             "RulesOfOrigin",
             {
                 "rule_id": r.rule_id,
-                "hs_prefix": r.hs_code_prefix,
+                "hs_prefix": pref,
                 "rule_type": r.rule_type,
                 "rvc_threshold": r.rvc_threshold,
                 "tariff_shift_level": r.tariff_shift_level,
-                "legal_text": r.legal_text[:180],
+                "legal_text": (r.legal_text or "")[:180],
                 "verification_status": r.verification_status,
             },
         )
         client.upsert_edge(f"fta:{r.agreement_id}", rule_id, "CONTAINS")
 
-        hs_id = f"hs:{r.hs_code_prefix}"
-        client.upsert_node(hs_id, "HSCode", {"code": r.hs_code_prefix, "description": r.hs_scope_description[:140]})
+        hs_id = f"hs:{pref}"
+        client.upsert_node(hs_id, "HSCode", {"code": pref, "description": (r.hs_scope_description or f"HS {pref}")[:140]})
         client.upsert_edge(rule_id, hs_id, "APPLIES_TO")
+        # Also link matching active 6-digit HSCodes directly so 1-hop HS queries discover applicable OriginRules
+        for full_hs in bom_hs_full:
+            if pref == "ALL" or full_hs.startswith(pref):
+                f_hs_id = f"hs:{full_hs}"
+                client.upsert_node(f_hs_id, "HSCode", {"code": full_hs})
+                client.upsert_edge(rule_id, f_hs_id, "APPLIES_TO")
 
         doc_id = f"doc:{r.source_document}"
         client.upsert_node(doc_id, "LegalDocument", {"title": r.source_document, "url": r.source_url})
         client.upsert_edge(doc_id, rule_id, "SUPPORTS", {"page": r.page_number, "article": r.article_reference})
 
-    # 3. TariffRates & CustomsNotifications (include all IN/GB/CN rows + US rows matching active BOMs/analyses)
-    active_hs_prefixes = set(bom_hs_prefixes) | {a.hs_code[:4] for a in db.query(ComplianceAnalysis).all() if a.hs_code}
-    us_graph_count = 0
+    # 3. TariffRates & CustomsNotifications (keep all active-HS tariffs + up to 25 sample rows per country so all Products/Corridors fit cleanly)
+    per_country_general_cnt: Dict[str, int] = {}
     for t in db.query(TariffRecord).filter(TariffRecord.is_current == True).all():  # noqa: E712
-        if t.importing_country == "US" and t.hs_code[:4] not in active_hs_prefixes:
-            if us_graph_count >= 120:
+        hs4 = (t.hs_code or "")[:4]
+        if hs4 not in active_hs_4:
+            cnt = per_country_general_cnt.get(t.importing_country, 0)
+            if cnt >= 25:
                 continue
-            us_graph_count += 1
+            per_country_general_cnt[t.importing_country] = cnt + 1
         hs_id = f"hs:{t.hs_code}"
-        client.upsert_node(hs_id, "HSCode", {"code": t.hs_code, "description": t.product_description[:160]})
+        client.upsert_node(hs_id, "HSCode", {"code": t.hs_code, "description": (t.product_description or f"HS {t.hs_code}")[:160]})
         tariff_id = f"tariff:{t.record_id}"
         client.upsert_node(
             tariff_id,
@@ -306,11 +322,33 @@ def rebuild_knowledge_graph(db: Session, client: KnowledgeGraphClient = graph_cl
                 "hs_prefixes": ",".join(rest.hs_prefixes or []),
             },
         )
+        if rest.country and not is_prohib:
+            client.upsert_edge(rid, f"country:{rest.country}", "APPLIES_TO")
+        # Connect matching TradeCorridors & active Products directly to Restrictions / Prohibitions
+        partners = {p.upper() for p in (rest.partner_countries or [])}
+        for corr in db.query(TradeCorridor).all():
+            if corr.importing_country == rest.country or corr.exporting_country == rest.country:
+                other = corr.exporting_country if corr.importing_country == rest.country else corr.importing_country
+                if not partners or other in partners:
+                    client.upsert_edge(
+                        f"corridor:{corr.corridor_id}",
+                        rid,
+                        "PROHIBITED_BY" if is_prohib else "RESTRICTED_BY",
+                    )
         for hsp in rest.hs_prefixes or []:
             hs_id = f"hs:{hsp}"
             client.upsert_node(hs_id, "HSCode", {"code": hsp})
-            client.upsert_edge(rid, hs_id, "APPLIES_TO")
+            if not is_prohib:
+                client.upsert_edge(rid, hs_id, "APPLIES_TO")
+            else:
+                client.upsert_edge(rid, hs_id, "APPLIES_TO")
             client.upsert_edge(hs_id, rid, "PROHIBITED_BY" if is_prohib else "RESTRICTED_BY")
+            # Connect matching Products directly
+            for bom_item in all_boms:
+                if (bom_item.hs_code or "").startswith(hsp):
+                    pnode_id = f"product:{bom_item.product_id or bom_item.bom_id}"
+                    if pnode_id in client._local_graph.get("nodes", {}):
+                        client.upsert_edge(pnode_id, rid, "PROHIBITED_BY" if is_prohib else "RESTRICTED_BY")
 
         for lic_name in rest.required_licences or []:
             is_exp = "EXPORT" in lic_name.upper() or rest.restriction_type == "DUAL_USE"
@@ -318,12 +356,20 @@ def rebuild_knowledge_graph(db: Session, client: KnowledgeGraphClient = graph_cl
             lid = f"licence:{rest.country}:{abs(hash(lic_name)) % 1000000}"
             client.upsert_node(lid, lic_lbl, {"licence_name": lic_name, "authority": rest.authority, "country": rest.country})
             client.upsert_edge(rid, lid, "REQUIRES_LICENCE")
+            for hsp in rest.hs_prefixes or []:
+                client.upsert_edge(f"hs:{hsp}", lid, "REQUIRES_LICENCE")
 
         if rest.restriction_type == "ADDITIONAL_DUTY":
             ad_id = f"add_duty:{rest.restriction_id}"
             client.upsert_node(ad_id, "AdditionalDuty", {"duty_name": rest.title[:160], "country": rest.country, "legal_basis": rest.source_url})
             for hsp in rest.hs_prefixes or []:
                 client.upsert_edge(f"hs:{hsp}", ad_id, "SUBJECT_TO_ADDITIONAL_DUTY")
+                for full_hs in bom_hs_full:
+                    if full_hs.startswith(hsp):
+                        client.upsert_edge(f"hs:{full_hs}", ad_id, "SUBJECT_TO_ADDITIONAL_DUTY")
+            for corr in db.query(TradeCorridor).all():
+                if corr.importing_country == rest.country and (not partners or corr.exporting_country in partners):
+                    client.upsert_edge(f"corridor:{corr.corridor_id}", ad_id, "SUBJECT_TO_ADDITIONAL_DUTY")
 
     # Standard Additional Duties for India & UK
     for ad_id, dname, ccode, rtxt in [
@@ -332,6 +378,10 @@ def rebuild_knowledge_graph(db: Session, client: KnowledgeGraphClient = graph_cl
         ("add_duty:GB_VAT_20", "UK Import VAT (standard rate)", "GB", "20%"),
     ]:
         client.upsert_node(ad_id, "AdditionalDuty", {"duty_name": dname, "country": ccode, "rate_text": rtxt})
+        for corr in db.query(TradeCorridor).filter(TradeCorridor.importing_country == ccode).all():
+            client.upsert_edge(f"corridor:{corr.corridor_id}", ad_id, "SUBJECT_TO_ADDITIONAL_DUTY")
+        for full_hs in bom_hs_full:
+            client.upsert_edge(f"hs:{full_hs}", ad_id, "SUBJECT_TO_ADDITIONAL_DUTY")
 
     for s in db.query(SanctionEntry).limit(120).all():
         sid = f"sanction:{s.entry_id}"
@@ -403,5 +453,5 @@ def rebuild_knowledge_graph(db: Session, client: KnowledgeGraphClient = graph_cl
 
     export_ontology_artifacts()
     client.flush()
-    summary = client.get_full_graph(limit_nodes=10000)
+    summary = client.get_full_graph(limit_nodes=25000)
     return {"nodes": summary["node_count"], "edges": summary["edge_count"]}

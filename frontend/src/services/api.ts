@@ -260,6 +260,14 @@ export const api = {
   getFullGraph: () => request<GraphResponse>('/graph'),
   getProductGraph: (productId: string) =>
     request<GraphResponse>(`/graph/product/${encodeURIComponent(productId)}`),
+  getCorridorGraph: (exportingCountry: string, importingCountry: string, hsCode?: string) => {
+    const qs = new URLSearchParams({
+      exporting_country: exportingCountry,
+      importing_country: importingCountry,
+    })
+    if (hsCode) qs.set('hs_code', hsCode)
+    return request<GraphResponse>(`/graph/corridor?${qs.toString()}`)
+  },
   getNodeSubgraph: (nodeId: string, depth = 2) =>
     request<GraphResponse>(`/graph/node/${encodeURIComponent(nodeId)}?depth=${depth}`),
 

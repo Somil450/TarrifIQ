@@ -28,7 +28,7 @@ READONLY_CYPHER_TEMPLATES: Dict[str, str] = {
 
 
 def _load_full_index(client: KnowledgeGraphClient) -> Tuple[Dict[str, Any], Dict[str, Dict[str, Any]], List[Dict[str, Any]]]:
-    full = client.get_full_graph(limit_nodes=5000)
+    full = client.get_full_graph(limit_nodes=25000)
     nodes_by_id = {n["id"]: n for n in full["nodes"]}
     return full, nodes_by_id, full["edges"]
 
@@ -357,50 +357,253 @@ def execute_readonly_cypher_template(
 
 def query_product_graph(product_or_bom_id: str, client: KnowledgeGraphClient = graph_client) -> Dict[str, Any]:
     """
-    Backward-compatible multi-hop subgraph helper:
-    Product -> BOM -> Components -> Origins/HS -> TradeAgreement -> RulesOfOrigin -> TariffRate -> Restrictions.
+    Focused multi-hop Product Knowledge Graph:
+    Product -> BOM -> Components -> Origins/Suppliers/Processes/HS ->
+    RulesOfOrigin <- TradeAgreement <- Countries + TariffRates + Restrictions/Licences + AdditionalDuties.
     """
-    full, nodes_by_id, _edges = _load_full_index(client)
-    candidates = [
-        product_or_bom_id,
-        f"product:{product_or_bom_id}",
-        f"bom:{product_or_bom_id}",
-        f"hs:{product_or_bom_id}",
-    ]
-    target_id = next((c for c in candidates if c in nodes_by_id), None)
-    if not target_id:
+    full, nodes_by_id, edges = _load_full_index(client)
+    prod_id: Optional[str] = None
+    if product_or_bom_id == "sample":
+        for n in full["nodes"]:
+            if n["label"] == "Product" and "ev lithium-ion battery pack (48v" in str((n.get("properties") or {}).get("name", "")).lower():
+                prod_id = n["id"]
+                break
+        if not prod_id:
+            for n in full["nodes"]:
+                if n["label"] == "Product" and (n.get("properties") or {}).get("hs_code") == "850760":
+                    prod_id = n["id"]
+                    break
+    if not prod_id:
+        for cand in [product_or_bom_id, f"product:{product_or_bom_id}"]:
+            if cand in nodes_by_id and nodes_by_id[cand]["label"] == "Product":
+                prod_id = cand
+                break
+    if not prod_id:
+        bom_cand = product_or_bom_id if product_or_bom_id.startswith("bom:") else f"bom:{product_or_bom_id}"
+        for e in edges:
+            if e["type"] == "HAS_BOM" and e["target"] == bom_cand:
+                prod_id = e["source"]
+                break
+    if not prod_id:
         prod_nodes = [n for n in full["nodes"] if n["label"] == "Product"]
-        target_id = prod_nodes[0]["id"] if prod_nodes else None
+        prod_id = prod_nodes[0]["id"] if prod_nodes else None
 
-    if not target_id:
+    if not prod_id or prod_id not in nodes_by_id:
         return {
             "backend": full["backend"],
             "neo4j_error": full.get("neo4j_error"),
             "root_id": product_or_bom_id,
-            "nodes": full["nodes"][:180],
-            "edges": full["edges"][:300],
+            "nodes": full["nodes"][:80],
+            "edges": full["edges"][:150],
             "qualification_paths": [],
         }
 
-    subgraph = client.get_subgraph_for_node(target_id, depth=4)
+    keep: Set[str] = {prod_id}
+    prod_hs = str((nodes_by_id[prod_id].get("properties") or {}).get("hs_code") or "")
+
+    # 1. Product -> BOM -> Components -> Origins, Suppliers, Processes, Component HSCodes (cap component fanout at 24)
+    comp_ids: List[str] = []
+    for e in edges:
+        if e["source"] == prod_id and e["type"] in {"HAS_BOM", "CLASSIFIED_UNDER", "RESTRICTED_BY", "PROHIBITED_BY"}:
+            keep.add(e["target"])
+            if e["type"] == "HAS_BOM":
+                for ce in edges:
+                    if ce["source"] == e["target"] and ce["type"] == "CONTAINS" and len(comp_ids) < 24:
+                        keep.add(ce["target"])
+                        comp_ids.append(ce["target"])
+        elif e["target"] == prod_id and e["type"] == "EVALUATES":
+            keep.add(e["source"])
+
+    for cid in comp_ids:
+        for e in edges:
+            if e["source"] == cid and e["type"] in {"ORIGINATES_IN", "SUPPLIED_BY", "UNDERGOES", "CLASSIFIED_UNDER", "HAS_EVIDENCE"}:
+                keep.add(e["target"])
+
+    # 2. Product HSCode -> RulesOfOrigin (max 4) <- TradeAgreement <- Countries + Tariffs (max 8) + Restrictions/Licences
+    hs_ids = {n for n in keep if n.startswith("hs:")}
+    if prod_hs:
+        for cand_hs in (f"hs:{prod_hs}", f"hs:{prod_hs[:4]}", f"hs:{prod_hs[:2]}"):
+            if cand_hs in nodes_by_id:
+                hs_ids.add(cand_hs)
+                keep.add(cand_hs)
+
+    rule_cnt = 0
+    tariff_cnt = 0
+    for e in edges:
+        if e["target"] in hs_ids:
+            if e["type"] == "APPLIES_TO" and e["source"].startswith("rule:") and rule_cnt < 5:
+                keep.add(e["source"])
+                rule_cnt += 1
+            elif e["type"] == "APPLIES_TO" and e["source"].startswith("tariff:") and tariff_cnt < 10:
+                keep.add(e["source"])
+                tariff_cnt += 1
+        elif e["source"] in hs_ids and e["type"] in {"RESTRICTED_BY", "PROHIBITED_BY", "REQUIRES_LICENCE", "SUBJECT_TO_ADDITIONAL_DUTY"}:
+            keep.add(e["target"])
+
+    for nid in list(keep):
+        if nid.startswith("rule:"):
+            for e in edges:
+                if e["target"] == nid and e["type"] in {"CONTAINS", "SUPPORTS"}:
+                    keep.add(e["source"])
+                elif e["source"] == nid and e["type"] == "HAS_LEGAL_EXCEPTION":
+                    keep.add(e["target"])
+        elif nid.startswith("restriction:"):
+            for e in edges:
+                if e["source"] == nid and e["type"] == "REQUIRES_LICENCE":
+                    keep.add(e["target"])
+        elif nid.startswith("tariff:"):
+            for e in edges:
+                if e["source"] == nid and e["type"] in {"APPLIES_TO", "GOVERNED_BY"} and not e["target"].startswith("hs:"):
+                    keep.add(e["target"])
+
+    for nid in list(keep):
+        if nid.startswith("fta:"):
+            for e in edges:
+                if e["target"] == nid and e["type"] == "PARTY_TO":
+                    keep.add(e["source"])
+
+    nodes = [nodes_by_id[nid] for nid in keep if nid in nodes_by_id]
+    filtered_edges = [e for e in edges if e["source"] in keep and e["target"] in keep]
+
     paths: List[str] = []
-    bom_walk = traverse_nested_bom(target_id, client=client)
-    for comp in bom_walk["components"]:
+    bom_walk = traverse_nested_bom(prod_id, client=client)
+    for comp in bom_walk["components"][:15]:
         paths.append(
             f"BOM contains '{comp['name']}' (HS {comp['hs_code'] or 'unknown'}) — "
-            f"origin: {comp['origin_status']}, cost: {comp['cost']} {comp['currency']}"
+            f"origin: {comp['origin_status']} ({comp['origin_country'] or 'UNKNOWN'}), cost: {comp['cost']} {comp['currency']}"
         )
-    for edge in subgraph["edges"]:
-        if edge["type"] == "APPLIES_RULE":
-            rnode = nodes_by_id.get(edge["target"], {})
-            rprops = rnode.get("properties", {})
-            paths.append(f"Evaluated against {rprops.get('rule_id')} ({rprops.get('rule_type')}): {rprops.get('legal_text')}")
-        elif edge["type"] in {"RESTRICTED_BY", "PROHIBITED_BY"}:
-            rnode = nodes_by_id.get(edge["target"], {})
-            paths.append(f"{edge['type']}: {rnode.get('properties', {}).get('title')}")
+    for n in nodes:
+        if n["label"] == "RulesOfOrigin":
+            rp = n.get("properties") or {}
+            paths.append(f"Rule {rp.get('rule_id')} ({rp.get('rule_type')}): {rp.get('legal_text')}")
+        elif n["label"] in {"TradeRestriction", "ProhibitedProduct"}:
+            rp = n.get("properties") or {}
+            paths.append(f"{n['label']} ({rp.get('country')}): {rp.get('title')}")
 
-    subgraph["qualification_paths"] = paths
-    return subgraph
+    return {
+        "backend": full["backend"],
+        "neo4j_error": full.get("neo4j_error"),
+        "root_id": prod_id,
+        "nodes": nodes,
+        "edges": filtered_edges,
+        "qualification_paths": paths,
+    }
+
+
+def query_corridor_graph(
+    exporting_country: str,
+    importing_country: str,
+    hs_code: Optional[str] = None,
+    client: KnowledgeGraphClient = graph_client,
+) -> Dict[str, Any]:
+    """
+    Country-to-Country Trade Corridor Knowledge Graph:
+    Country(exp) -[:EXPORTS_TO]-> Country(imp), TradeCorridor, TradeAgreement, RulesOfOrigin,
+    CustomsTerritory -> RegulatoryAuthority, TariffRates, Restrictions/Licences, AdditionalDuties & Traded Products.
+    """
+    exp = exporting_country.upper()
+    imp = importing_country.upper()
+    hs_digits = "".join(ch for ch in (hs_code or "") if ch.isdigit())
+    full, nodes_by_id, edges = _load_full_index(client)
+
+    keep: Set[str] = set()
+    exp_id = f"country:{exp}"
+    imp_id = f"country:{imp}"
+    corr_id = f"corridor:{exp}->{imp}"
+    for nid in (exp_id, imp_id, corr_id):
+        if nid in nodes_by_id:
+            keep.add(nid)
+
+    # Territories & authorities for exp/imp
+    for terr_code in ([exp] + (["XI"] if exp == "GB" else []) + [imp] + (["XI"] if imp == "GB" else [])):
+        tid = f"territory:{terr_code}"
+        if tid in nodes_by_id:
+            keep.add(tid)
+            for e in edges:
+                if e["source"] == tid and e["type"] == "GOVERNED_BY":
+                    keep.add(e["target"])
+
+    # Corridor -> Agreements -> RulesOfOrigin -> LegalDocument
+    ag_ids: Set[str] = set()
+    for e in edges:
+        if e["source"] == corr_id and e["type"] == "GOVERNED_BY":
+            keep.add(e["target"])
+            if e["target"].startswith("fta:"):
+                ag_ids.add(e["target"])
+    for n in full["nodes"]:
+        if n["label"] == "TradeAgreement":
+            parties = {e["source"] for e in edges if e["target"] == n["id"] and e["type"] == "PARTY_TO"}
+            if exp_id in parties and imp_id in parties:
+                keep.add(n["id"])
+                ag_ids.add(n["id"])
+
+    rule_cnt = 0
+    for e in edges:
+        if e["source"] in ag_ids and e["type"] == "CONTAINS" and e["target"].startswith("rule:"):
+            rprops = (nodes_by_id.get(e["target"], {}) or {}).get("properties") or {}
+            pref = str(rprops.get("hs_prefix") or "")
+            if not hs_digits or pref == "ALL" or hs_digits.startswith(pref):
+                if rule_cnt < 8:
+                    keep.add(e["target"])
+                    rule_cnt += 1
+
+    # Restrictions, Prohibitions, Licences, AdditionalDuties on Corridor or Countries
+    for e in edges:
+        if e["source"] == corr_id and e["type"] in {"RESTRICTED_BY", "PROHIBITED_BY", "SUBJECT_TO_ADDITIONAL_DUTY"}:
+            keep.add(e["target"])
+        if e["type"] == "APPLIES_TO" and e["target"] in {exp_id, imp_id} and e["source"].startswith("restriction:"):
+            if not hs_digits or any(hs_digits.startswith(p.strip()) for p in str((nodes_by_id[e["source"]].get("properties") or {}).get("hs_prefixes", "")).split(",") if p.strip()):
+                keep.add(e["source"])
+
+    for nid in list(keep):
+        if nid.startswith("restriction:"):
+            for e in edges:
+                if e["source"] == nid and e["type"] in {"REQUIRES_LICENCE", "APPLIES_TO"}:
+                    if not e["target"].startswith("country:") or e["target"] in {exp_id, imp_id}:
+                        keep.add(e["target"])
+        elif nid.startswith("rule:"):
+            for e in edges:
+                if e["source"] == nid and e["type"] == "APPLIES_TO":
+                    if not hs_digits or e["target"] == f"hs:{hs_digits}" or hs_digits.startswith(e["target"].replace("hs:", "")):
+                        keep.add(e["target"])
+                elif e["target"] == nid and e["type"] == "SUPPORTS":
+                    keep.add(e["source"])
+
+    # Tariffs for importing country (max 10)
+    t_cnt = 0
+    for n in full["nodes"]:
+        if n["label"] == "TariffRate":
+            tp = n.get("properties") or {}
+            if tp.get("importing_country") == imp and t_cnt < 10:
+                t_hs_edges = [e for e in edges if e["source"] == n["id"] and e["type"] == "APPLIES_TO" and e["target"].startswith("hs:")]
+                if not hs_digits or any(e["target"].replace("hs:", "").startswith(hs_digits[:4]) for e in t_hs_edges):
+                    keep.add(n["id"])
+                    for te in t_hs_edges:
+                        keep.add(te["target"])
+                    t_cnt += 1
+
+    # Sample/Flagship Products traded on this HS or corridor (max 5)
+    prod_cnt = 0
+    for n in full["nodes"]:
+        if n["label"] == "Product" and prod_cnt < 5:
+            p_hs = str((n.get("properties") or {}).get("hs_code") or "")
+            if (hs_digits and p_hs.startswith(hs_digits[:4])) or (not hs_digits and ("sample csv" in str((n.get("properties") or {}).get("name", "")).lower() or p_hs in {"850760", "854143", "854239", "847130"})):
+                keep.add(n["id"])
+                keep.add(f"hs:{p_hs}")
+                prod_cnt += 1
+
+    nodes = [nodes_by_id[nid] for nid in keep if nid in nodes_by_id]
+    filtered_edges = [e for e in edges if e["source"] in keep and e["target"] in keep]
+
+    ev = reconstruct_evidence_paths(None, imp, exp, hs_digits or "850760", client=client)
+    return {
+        "backend": full["backend"],
+        "neo4j_error": full.get("neo4j_error"),
+        "root_id": corr_id,
+        "nodes": nodes,
+        "edges": filtered_edges,
+        "qualification_paths": ev.get("qualification_paths", []),
+    }
 
 
 def validate_current_graph(client: KnowledgeGraphClient = graph_client) -> Dict[str, Any]:
