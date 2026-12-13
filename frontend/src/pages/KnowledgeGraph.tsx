@@ -71,10 +71,10 @@ export const KnowledgeGraph: React.FC = () => {
       {/* Studio Header */}
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
         <div>
-          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-cyan-300">
             01 // Ontology &amp; Multi-Hop Topology
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-zinc-50 mt-1">
+          <h1 className="font-display text-3xl sm:text-4xl font-bold hero-gradient-text mt-1">
             Knowledge Graph Explorer
           </h1>
           <p className="text-sm text-zinc-400 mt-1">
@@ -94,10 +94,10 @@ export const KnowledgeGraph: React.FC = () => {
               <button
                 key={tab.id}
                 onClick={() => setMode(tab.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium border transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
                   active
-                    ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
-                    : 'bg-[#0e1014] border-white/[0.08] text-zinc-300 hover:bg-white/[0.05]'
+                    ? 'bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-bold border-cyan-300 shadow-[0_0_20px_-5px_rgba(34,211,238,0.5)]'
+                    : 'bg-[#0d1730] border-cyan-300/15 text-slate-200 hover:bg-white/[0.08]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />

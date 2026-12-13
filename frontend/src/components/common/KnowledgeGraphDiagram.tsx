@@ -267,7 +267,7 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
       <div className={isModal ? 'grid grid-cols-1 lg:grid-cols-12 flex-1 min-h-0' : 'flex flex-col'}>
         {/* Interactive Cubic-Bezier Topology Canvas */}
         <div
-          className={`${isModal ? 'lg:col-span-9 h-full' : 'w-full'} bg-[#07080a] relative overflow-auto cursor-grab active:cursor-grabbing select-none`}
+          className={`${isModal ? 'lg:col-span-9 h-full' : 'w-full'} bg-gradient-to-b from-[#071026] to-[#050915] relative overflow-auto cursor-grab active:cursor-grabbing select-none`}
           style={{ maxHeight: isModal ? 'calc(92vh - 110px)' : '620px' }}
           onMouseDown={(e) => {
             dragRef.current = { active: true, x: e.clientX - pan.x, y: e.clientY - pan.y }
@@ -288,8 +288,8 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
             className="w-full h-auto block"
           >
             <defs>
-              <pattern id={isModal ? 'kg-dot-grid-modal' : 'kg-dot-grid'} width="22" height="22" patternUnits="userSpaceOnUse">
-                <circle cx="1.5" cy="1.5" r="0.95" fill="rgba(255,255,255,0.11)" />
+              <pattern id={isModal ? 'kg-dot-grid-modal' : 'kg-dot-grid'} width="24" height="24" patternUnits="userSpaceOnUse">
+                <circle cx="1.5" cy="1.5" r="1" fill="rgba(125,211,252,0.16)" />
               </pattern>
               <marker id={isModal ? 'kgd-arrow-modal' : 'kgd-arrow'} viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto">
                 <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="rgba(203,213,225,0.72)" />
@@ -413,9 +413,9 @@ export const KnowledgeGraphDiagram: React.FC<KnowledgeGraphDiagramProps> = ({
                       width={cardW}
                       height={cardH}
                       rx={4}
-                      fill={isSelected ? '#1a202c' : '#141821'}
-                      stroke={isSelected ? color : 'rgba(255,255,255,0.28)'}
-                      strokeWidth={isSelected ? 1.5 : 1.05}
+                      fill={isSelected ? '#1a2c54' : '#111d3a'}
+                      stroke={isSelected ? color : 'rgba(125,211,252,0.34)'}
+                      strokeWidth={isSelected ? 1.7 : 1.1}
                     />
                     <rect
                       x={pos.x - cardW / 2}

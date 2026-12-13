@@ -81,7 +81,7 @@ export const DataSources: React.FC = () => {
         <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-emerald-400">
           03 // SHA-256 Official Feed Provenance
         </div>
-        <h1 className="font-display text-3xl font-bold text-white tracking-tight mt-1">Data Source Monitor</h1>
+        <h1 className="font-display text-3xl font-bold hero-gradient-text tracking-tight mt-1">Data Source Monitor</h1>
         <p className="text-sm text-zinc-400 mt-1">
           Live connector status, retrieval timestamps, detected document changes, and official schedule import fallback.
         </p>
@@ -298,7 +298,7 @@ export const DataSources: React.FC = () => {
               className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-slate-100"
             />
           </div>
-          <label className="cursor-pointer inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-white hover:bg-zinc-100 text-zinc-950 font-semibold text-xs transition-all">
+          <label className="cursor-pointer inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 font-bold text-xs shadow-[0_0_20px_-5px_rgba(34,211,238,0.45)] transition-all">
             <Upload className="w-3.5 h-3.5" />
             <span>Import Schedule File</span>
             <input type="file" accept=".csv,.xlsx,.xls" onChange={handleImportSchedule} className="hidden" />

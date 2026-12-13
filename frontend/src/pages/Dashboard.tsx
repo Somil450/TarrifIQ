@@ -115,36 +115,36 @@ export const Dashboard: React.FC = () => {
             <Cpu className="w-3 h-3" />
             <span>100% Local Ollama · Hybrid RAG · Knowledge Graph</span>
           </div>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
+          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight hero-gradient-text">
             Tariff &amp; Origin Intelligence
           </h1>
-          <p className="text-sm text-zinc-400 max-w-2xl leading-relaxed">
+          <p className="text-sm text-slate-300/85 max-w-2xl leading-relaxed">
             Deterministic customs valuation, official bilateral Rules of Origin, Hybrid RAG legal verification, and multi-hop Knowledge Graph reasoning across four sovereign jurisdictions.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-2 font-mono text-[11px] text-zinc-300 bg-[#0d1017] border border-white/[0.09] px-3 py-2 rounded-lg">
-            <Clock className="w-3.5 h-3.5 text-emerald-400" />
+          <div className="flex items-center gap-2 font-mono text-[11px] text-slate-200 bg-[#0d1833]/85 border border-cyan-300/20 px-3 py-2 rounded-lg">
+            <Clock className="w-3.5 h-3.5 text-cyan-300" />
             <span>Sync: {formatTimestamp(summary.last_successful_refresh)}</span>
           </div>
           <button
             onClick={() => void reload()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0e1118] hover:bg-white/[0.07] text-zinc-200 text-xs font-medium border border-white/[0.1] transition-all"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0e1a36] hover:bg-[#142347] text-slate-100 text-xs font-medium border border-cyan-300/20 transition-all"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className="w-3.5 h-3.5 text-cyan-300" />
             <span>Refresh</span>
           </button>
           <Link
             to="/copilot"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-200 text-xs font-semibold transition-all"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-200 text-xs font-semibold transition-all"
           >
             <Terminal className="w-3.5 h-3.5" />
             <span>AI Copilot</span>
           </Link>
           <Link
             to="/compliance"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white hover:bg-zinc-100 text-zinc-950 text-xs font-semibold shadow-[0_0_24px_rgba(255,255,255,0.16)] transition-all"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 text-xs font-bold shadow-[0_0_26px_-4px_rgba(34,211,238,0.55)] transition-all"
           >
             <Scale className="w-3.5 h-3.5" />
             <span>Open Compliance Studio</span>
@@ -160,7 +160,7 @@ export const Dashboard: React.FC = () => {
           return (
             <div
               key={k.label}
-              className="studio-panel relative overflow-hidden p-5 hover:border-white/[0.16] transition-all duration-200 group"
+              className="studio-panel relative overflow-hidden p-5 hover:-translate-y-0.5 hover:border-cyan-300/35 transition-all duration-200 group"
             >
               <div className={`absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r ${k.accent}`} />
               <div className="flex items-start justify-between gap-3">
@@ -211,7 +211,7 @@ export const Dashboard: React.FC = () => {
             </Link>
           </div>
 
-          <div className="rounded-lg bg-[#06080c] border border-white/[0.07] p-3">
+          <div className="rounded-xl bg-gradient-to-b from-[#07112b] to-[#050a1a] border border-cyan-300/20 p-3 shadow-inner">
             <svg viewBox="0 0 420 220" className="w-full h-auto block">
               <defs>
                 <radialGradient id="hub-glow-em" cx="50%" cy="50%" r="50%">
@@ -257,13 +257,13 @@ export const Dashboard: React.FC = () => {
               {/* Hub Nodes */}
               {[
                 { x: 54, y: 86, code: 'IN', name: 'India', sub: 'ICEGATE / DGFT', border: '#10b981' },
-                { x: 304, y: 36, code: 'GB', name: 'UK (GB/XI)', sub: 'HMRC Tariff v2', border: '#10b981' },
+                { x: 304, y: 36, code: 'GB', name: 'UK (GB/XI)', sub: 'HMRC Tariff v2', border: '#22d3ee' },
                 { x: 168, y: 20, code: 'US', name: 'United States', sub: 'USITC / BIS', border: '#f59e0b' },
-                { x: 304, y: 144, code: 'CN', name: 'China', sub: 'GACC / SAMR', border: '#38bdf8' },
+                { x: 304, y: 144, code: 'CN', name: 'China', sub: 'GACC / SAMR', border: '#818cf8' },
               ].map((hub) => (
                 <g key={hub.code} transform={`translate(${hub.x}, ${hub.y})`}>
-                  <rect width="104" height="44" rx="7" fill="#111622" stroke={hub.border} strokeOpacity="0.65" strokeWidth="1.2" />
-                  <rect x="6" y="8" width="22" height="16" rx="3" fill="rgba(255,255,255,0.06)" />
+                  <rect width="104" height="44" rx="8" fill="#101d3b" stroke={hub.border} strokeOpacity="0.8" strokeWidth="1.4" />
+                  <rect x="6" y="8" width="22" height="16" rx="4" fill="rgba(56,189,248,0.14)" />
                   <text x="17" y="19" textAnchor="middle" fill="#fafafa" fontSize="9" fontWeight="700" fontFamily="JetBrains Mono, monospace">
                     {hub.code}
                   </text>

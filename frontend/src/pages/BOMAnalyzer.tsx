@@ -527,7 +527,7 @@ export const BOMAnalyzer: React.FC = () => {
           <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-emerald-400">
             04 // Cell-Level Origin &amp; Valuation Workbench
           </div>
-          <h1 className="font-display text-3xl font-bold text-white tracking-tight mt-1">
+          <h1 className="font-display text-3xl font-bold hero-gradient-text tracking-tight mt-1">
             User-Driven BOM Upload &amp; Dynamic Validation
           </h1>
           <p className="text-sm text-zinc-400 mt-1">

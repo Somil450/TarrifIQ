@@ -58,7 +58,7 @@ export const KnowledgeForgeEval: React.FC = () => {
             <Activity className="w-3 h-3" />
             <span>Controlled Ablation · {data.total_scenarios} Validated Trade Scenarios</span>
           </div>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white flex items-center gap-3">
+          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight hero-gradient-text flex items-center gap-3">
             <span>Knowledge Forge Benchmark</span>
           </h1>
           <p className="text-sm text-zinc-400">
@@ -97,7 +97,7 @@ export const KnowledgeForgeEval: React.FC = () => {
             </div>
           </div>
 
-          <div className="rounded-lg bg-[#06080c] border border-white/[0.07] p-3">
+          <div className="rounded-xl bg-gradient-to-b from-[#07112b] to-[#050a1a] border border-cyan-300/20 p-3 shadow-inner">
             <svg viewBox="0 0 640 245" className="w-full h-auto block">
               {[0, 25, 50, 75, 100].map((tick) => {
                 const y = 200 - (tick / 100) * 165

@@ -503,10 +503,10 @@ export const ComplianceReport: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
         <div>
-          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-cyan-300">
             01 // Bilateral Compliance &amp; RAG Audit Studio
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-zinc-50 mt-1">
+          <h1 className="font-display text-3xl sm:text-4xl font-bold hero-gradient-text mt-1">
             FTA &amp; Customs Decision Engine
           </h1>
           <p className="text-sm text-zinc-400 mt-1">

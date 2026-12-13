@@ -289,7 +289,7 @@ export const AICopilot: React.FC = () => {
           <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-500">
             01 // Conversational Trade Decision Workbench
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-zinc-50 mt-1">
+          <h1 className="font-display text-3xl font-bold hero-gradient-text mt-1">
             AI Trade Decision Copilot
           </h1>
           <p className="text-sm text-zinc-400 mt-1">
@@ -422,7 +422,7 @@ export const AICopilot: React.FC = () => {
             <button
               onClick={handleRunDeterministicDirect}
               title="Run deterministic assessment without LLM"
-              className="px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-100 text-xs font-semibold text-zinc-950 shrink-0 shadow-[0_0_20px_rgba(255,255,255,0.12)] transition-all"
+              className="px-3.5 py-2 rounded-lg bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-xs font-bold text-slate-950 shrink-0 shadow-[0_0_20px_-4px_rgba(34,211,238,0.5)] transition-all"
             >
               Run
             </button>

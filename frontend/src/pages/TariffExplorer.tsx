@@ -82,7 +82,7 @@ export const TariffExplorer: React.FC = () => {
           <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-emerald-400">
             02 // Official Customs Tariff Schedules
           </div>
-          <h1 className="font-display text-3xl font-bold text-white tracking-tight mt-1">Tariff Explorer</h1>
+          <h1 className="font-display text-3xl font-bold hero-gradient-text tracking-tight mt-1">Tariff Explorer</h1>
           <p className="text-sm text-zinc-400 mt-1">
             Inspect applied MFN duties, preferential FTA rates, additional customs measures, and official provenance.
           </p>
@@ -159,7 +159,7 @@ export const TariffExplorer: React.FC = () => {
             <button
               onClick={() => void handleLiveFetch()}
               disabled={refreshing}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-white hover:bg-zinc-100 disabled:opacity-50 text-zinc-950 font-semibold text-xs transition-all"
+              className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 disabled:opacity-50 text-slate-950 font-bold text-xs shadow-[0_0_20px_-5px_rgba(34,211,238,0.45)] transition-all"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               <span>{refreshing ? 'Fetching Live...' : 'Fetch Live Rate'}</span>

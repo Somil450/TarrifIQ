@@ -5,8 +5,8 @@
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    background-color: #050609;
-    color: #f4f4f5;
+    background-color: #040814;
+    color: #f8fafc;
     overflow-x: hidden;
   }
 
@@ -25,13 +25,16 @@
   }
 }
 
+/* Deep Midnight Aurora Background + Blueprint Grid */
 .bg-architectural-grid {
-  background-color: #050609;
+  background-color: #040814;
   background-image:
-    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(16, 185, 129, 0.11), transparent 65%),
-    radial-gradient(ellipse 55% 40% at 92% 8%, rgba(56, 189, 248, 0.08), transparent 60%),
-    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 24px 24px;
+    radial-gradient(ellipse 68% 48% at 15% -5%, rgba(16, 185, 129, 0.22), transparent 62%),
+    radial-gradient(ellipse 62% 46% at 88% 0%, rgba(6, 182, 212, 0.22), transparent 60%),
+    radial-gradient(ellipse 55% 45% at 75% 95%, rgba(99, 102, 241, 0.18), transparent 65%),
+    linear-gradient(to right, rgba(125, 211, 252, 0.042) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(125, 211, 252, 0.042) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 44px 44px, 44px 44px;
   background-attachment: fixed;
 }
 
@@ -39,36 +42,67 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Carbon Glass Studio Surfaces */
+.hero-gradient-text {
+  background: linear-gradient(125deg, #ffffff 15%, #a5f3fc 55%, #6ee7b7 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Frosted Sapphire Glass Panels */
 .studio-panel {
-  background: linear-gradient(180deg, rgba(16, 19, 27, 0.94) 0%, rgba(10, 12, 17, 0.98) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 0.75rem;
+  background: linear-gradient(155deg, rgba(17, 27, 52, 0.76) 0%, rgba(9, 15, 32, 0.88) 100%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(125, 211, 252, 0.16);
+  border-radius: 0.875rem;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.055),
-    0 12px 32px -14px rgba(0, 0, 0, 0.75);
+    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    0 18px 42px -18px rgba(2, 6, 23, 0.9),
+    0 0 28px -16px rgba(6, 182, 212, 0.22);
 }
 
 .studio-surface {
-  background-color: rgba(17, 20, 29, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 0.5rem;
+  background: rgba(13, 21, 42, 0.78);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 0.625rem;
 }
 
-/* Harmonize secondary utility classes across all pages into Carbon Glass Studio palette */
+/* Harmonize ALL existing page cards & inputs seamlessly into Frosted Aurora Glass */
+.bg-\[\#0c0e12\],
 .bg-\[\#0f172a\] {
-  background: linear-gradient(180deg, rgba(15, 18, 26, 0.95) 0%, rgba(10, 12, 17, 0.98) 100%) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 28px -14px rgba(0, 0, 0, 0.65);
+  background: linear-gradient(155deg, rgba(17, 27, 52, 0.76) 0%, rgba(9, 15, 32, 0.88) 100%) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-color: rgba(125, 211, 252, 0.16) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 16px 38px -18px rgba(2, 6, 23, 0.88);
 }
+
+.bg-\[\#0e1015\],
+.bg-\[\#0e1014\],
+.bg-\[\#0b0d11\] {
+  background-color: rgba(11, 18, 36, 0.86) !important;
+}
+
+.bg-\[\#111318\],
+.bg-\[\#101217\],
+.bg-\[\#0d1017\],
+.bg-\[\#090a0d\],
+.bg-\[\#07080a\],
 .bg-slate-900,
 .bg-slate-900\/90,
 .bg-slate-900\/80 {
-  background-color: #0e1118 !important;
+  background-color: rgba(11, 19, 38, 0.82) !important;
 }
+
 .border-slate-800\/90,
 .border-slate-800,
-.border-slate-700 {
-  border-color: rgba(255, 255, 255, 0.09) !important;
+.border-slate-700,
+.border-white\/\[0\.08\] {
+  border-color: rgba(125, 211, 252, 0.14) !important;
 }
 
 @keyframes pulse-soft {
@@ -91,12 +125,12 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #06070a;
+  background: #050a18;
 }
 ::-webkit-scrollbar-thumb {
-  background: #2a2f3a;
+  background: rgba(56, 189, 248, 0.25);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #404859;
+  background: rgba(56, 189, 248, 0.45);
 }
