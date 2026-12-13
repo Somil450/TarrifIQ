@@ -77,24 +77,29 @@ export const TariffExplorer: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-100 tracking-tight">Tariff Explorer</h1>
-        <p className="text-sm text-slate-400 mt-1">
-          Inspect applied MFN duties, preferential FTA rates, additional customs measures, and official provenance.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
+        <div>
+          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-emerald-400">
+            02 // Official Customs Tariff Schedules
+          </div>
+          <h1 className="font-display text-3xl font-bold text-white tracking-tight mt-1">Tariff Explorer</h1>
+          <p className="text-sm text-zinc-400 mt-1">
+            Inspect applied MFN duties, preferential FTA rates, additional customs measures, and official provenance.
+          </p>
+        </div>
       </div>
 
       {/* Filters & Live Fetch Bar */}
-      <div className="rounded-xl bg-[#0f172a] border border-slate-800/90 p-5 space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="studio-panel p-5 space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">
+            <label className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400 mb-1.5">
               Importing Country
             </label>
             <select
               value={importingCountry}
               onChange={(e) => setImportingCountry(e.target.value)}
-              className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"
+              className="w-full rounded-lg bg-[#0c0f16] border border-white/[0.12] px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
             >
               {COUNTRY_OPTIONS.map((o) => (
                 <option key={o.code} value={o.code}>
@@ -154,16 +159,16 @@ export const TariffExplorer: React.FC = () => {
             <button
               onClick={() => void handleLiveFetch()}
               disabled={refreshing}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-slate-950 font-semibold text-sm transition-colors"
+              className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-white hover:bg-zinc-100 disabled:opacity-50 text-zinc-950 font-semibold text-xs transition-all"
             >
-              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               <span>{refreshing ? 'Fetching Live...' : 'Fetch Live Rate'}</span>
             </button>
           </div>
         </div>
 
         {refreshMsg && (
-          <div className="rounded-lg bg-slate-900 border border-cyan-500/30 px-3.5 py-2.5 text-xs text-cyan-200">
+          <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-3.5 py-2.5 text-xs text-emerald-200">
             {refreshMsg}
           </div>
         )}

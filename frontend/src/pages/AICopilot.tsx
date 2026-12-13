@@ -331,13 +331,13 @@ export const AICopilot: React.FC = () => {
       )}
 
       {/* Context Controls */}
-      <div className="rounded-lg bg-[#0c0e12] border border-white/[0.08] p-4 grid grid-cols-2 md:grid-cols-6 gap-3">
+      <div className="studio-panel p-4 grid grid-cols-2 md:grid-cols-6 gap-3.5">
         <div>
-          <label className="block text-[11px] uppercase text-slate-400 mb-1">Export Country</label>
+          <label className="block font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-400 mb-1.5">Export Country</label>
           <select
             value={exportCountry}
             onChange={(e) => setExportCountry(e.target.value)}
-            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100"
+            className="w-full bg-[#0d1017] border border-white/[0.11] rounded-lg px-2.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
           >
             <option value="IN">India (IN)</option>
             <option value="CN">China (CN)</option>
@@ -346,14 +346,14 @@ export const AICopilot: React.FC = () => {
           </select>
         </div>
         <div>
-          <label className="block text-[11px] uppercase text-slate-400 mb-1">Import Country</label>
+          <label className="block font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-400 mb-1.5">Import Country</label>
           <select
             value={importCountry}
             onChange={(e) => {
               setImportCountry(e.target.value)
               setImportJurisdiction(e.target.value)
             }}
-            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100"
+            className="w-full bg-[#0d1017] border border-white/[0.11] rounded-lg px-2.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
           >
             <option value="GB">United Kingdom (GB)</option>
             <option value="IN">India (IN)</option>
@@ -363,11 +363,11 @@ export const AICopilot: React.FC = () => {
         </div>
         {importCountry === 'GB' && (
           <div>
-            <label className="block text-[11px] uppercase text-slate-400 mb-1">UK Territory</label>
+            <label className="block font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-400 mb-1.5">UK Territory</label>
             <select
               value={importJurisdiction}
               onChange={(e) => setImportJurisdiction(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100"
+              className="w-full bg-[#0d1017] border border-white/[0.11] rounded-lg px-2.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
             >
               <option value="GB">Great Britain (GB)</option>
               <option value="XI">Northern Ireland (XI)</option>
@@ -375,16 +375,16 @@ export const AICopilot: React.FC = () => {
           </div>
         )}
         <div>
-          <label className="block text-[11px] uppercase text-slate-400 mb-1">HS Code</label>
+          <label className="block font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-400 mb-1.5">HS Code</label>
           <input
             value={hsCode}
             onChange={(e) => setHsCode(e.target.value)}
             placeholder="850760"
-            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-100"
+            className="w-full bg-[#0d1017] border border-white/[0.11] rounded-lg px-2.5 py-2 text-xs font-mono text-emerald-300 focus:outline-none focus:border-emerald-500/60"
           />
         </div>
         <div>
-          <label className="block text-[11px] uppercase text-slate-400 mb-1">Product BOM</label>
+          <label className="block font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-400 mb-1.5">Product BOM</label>
           <select
             value={selectedBomId}
             onChange={(e) => {
@@ -392,7 +392,7 @@ export const AICopilot: React.FC = () => {
               const found = boms?.find((b) => b.bom_id === e.target.value)
               if (found) setHsCode(found.hs_code)
             }}
-            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100"
+            className="w-full bg-[#0d1017] border border-white/[0.11] rounded-lg px-2.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
           >
             <option value="">Auto-resolve from query</option>
             {(boms || [])
@@ -411,18 +411,18 @@ export const AICopilot: React.FC = () => {
           </select>
         </div>
         <div>
-          <label className="block text-[11px] uppercase text-slate-400 mb-1">Assessment Date</label>
+          <label className="block font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-400 mb-1.5">Assessment Date</label>
           <div className="flex gap-1.5">
             <input
               type="date"
               value={assessmentDate}
               onChange={(e) => setAssessmentDate(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100"
+              className="w-full min-w-0 bg-[#0d1017] border border-white/[0.11] rounded-lg px-2 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/60"
             />
             <button
               onClick={handleRunDeterministicDirect}
               title="Run deterministic assessment without LLM"
-              className="px-3 py-1.5 rounded bg-zinc-100 hover:bg-white text-xs font-semibold text-zinc-950 shrink-0 transition-colors"
+              className="px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-100 text-xs font-semibold text-zinc-950 shrink-0 shadow-[0_0_20px_rgba(255,255,255,0.12)] transition-all"
             >
               Run
             </button>
@@ -544,12 +544,83 @@ export const AICopilot: React.FC = () => {
         {/* Right Structured Trade Decision Dashboard */}
         <div className="lg:col-span-7 space-y-4">
           {!activeAssessment ? (
-            <div className="rounded-lg bg-[#0c0e12] border border-white/[0.08] p-8 text-center space-y-3 h-[700px] flex flex-col items-center justify-center">
-              <Scale className="w-9 h-9 text-zinc-600 stroke-[1.5]" />
-              <div className="font-display text-sm font-medium text-zinc-200">No Active Trade Assessment</div>
-              <p className="text-xs text-zinc-500 max-w-md">
-                Ask a trade query or click Run above to evaluate Permissibility, FTA Rules of Origin, Customs Duties, and Knowledge Graph Topology.
-              </p>
+            <div className="studio-panel p-8 h-[700px] flex flex-col justify-between relative overflow-hidden">
+              <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-emerald-500/[0.08] blur-3xl pointer-events-none" />
+              <div className="space-y-2 relative">
+                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 font-mono text-[10px] uppercase tracking-[0.14em] text-emerald-300">
+                  <Scale className="w-3 h-3" /> Decision &amp; Graph Workbench
+                </div>
+                <h2 className="font-display text-2xl font-bold text-white">
+                  Instant Corridor Intelligence Launchpad
+                </h2>
+                <p className="text-xs text-zinc-400 max-w-xl leading-relaxed">
+                  Click any verified scenario below—or click <strong className="text-zinc-200">Run</strong> above—to inspect Permissibility, FTA Rules of Origin, MFN vs. Preferential Duties, SciPy MILP Sourcing, and live Multi-Hop Knowledge Graph paths.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 my-auto">
+                {[
+                  {
+                    badge: 'IN → GB · UK-INDIA CETA',
+                    title: 'EV Battery (Indian Mfg + Chinese Cells)',
+                    desc: 'Checks CTH vs QVC 40%, BIS/UN 38.3/UKCA licences & MILP sourcing fix.',
+                    prompt: SUGGESTED_QUESTIONS[0],
+                    tone: 'border-emerald-500/30 hover:border-emerald-400/60',
+                  },
+                  {
+                    badge: 'CN → IN · APTA + BIS CRS',
+                    title: 'Import Chinese Electronics into India',
+                    desc: 'Checks APTA 55% MaxNOM, BCD+SWS+IGST cascading taxes & SAMR/BIS controls.',
+                    prompt: SUGGESTED_QUESTIONS[1],
+                    tone: 'border-sky-500/30 hover:border-sky-400/60',
+                  },
+                  {
+                    badge: 'CN → US · SEC 301 + UFLPA',
+                    title: 'Solar PV Modules China → United States',
+                    desc: 'Screens UFLPA forced-labor presumptions, Section 301 surcharges & CBP rulings.',
+                    prompt: SUGGESTED_QUESTIONS[2],
+                    tone: 'border-amber-500/30 hover:border-amber-400/60',
+                  },
+                  {
+                    badge: 'DIRECT DETERMINISTIC AUDIT',
+                    title: 'Run Current Context Filters Immediately',
+                    desc: `Evaluates ${exportCountry} → ${importCountry} (${hsCode || '850760'}) directly via PC1 without waiting.`,
+                    prompt: '__DIRECT__',
+                    tone: 'border-white/[0.14] hover:border-white/[0.35]',
+                  },
+                ].map((card) => (
+                  <button
+                    key={card.title}
+                    onClick={() => (card.prompt === '__DIRECT__' ? void handleRunDeterministicDirect() : void handleSend(card.prompt))}
+                    className={`text-left rounded-xl bg-[#0d1017] hover:bg-[#131823] border ${card.tone} p-4 space-y-2 transition-all group`}
+                  >
+                    <div className="font-mono text-[10px] uppercase tracking-wider text-emerald-300">{card.badge}</div>
+                    <div className="font-display text-sm font-semibold text-white group-hover:text-emerald-200 transition-colors">
+                      {card.title}
+                    </div>
+                    <p className="text-[11px] text-zinc-400 leading-relaxed">{card.desc}</p>
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-4 border-t border-white/[0.08] font-mono text-[10px] text-zinc-400">
+                <div className="rounded bg-[#0d1017] border border-white/[0.07] px-3 py-2">
+                  <div className="text-emerald-400 font-semibold">01 · Hybrid RAG</div>
+                  <div className="mt-0.5 text-zinc-500">FAISS + BM25 + RRF</div>
+                </div>
+                <div className="rounded bg-[#0d1017] border border-white/[0.07] px-3 py-2">
+                  <div className="text-sky-400 font-semibold">02 · SHACL KG</div>
+                  <div className="mt-0.5 text-zinc-500">27 Classes · Multi-hop</div>
+                </div>
+                <div className="rounded bg-[#0d1017] border border-white/[0.07] px-3 py-2">
+                  <div className="text-amber-400 font-semibold">03 · Decimal Math</div>
+                  <div className="mt-0.5 text-zinc-500">MFN · CETA · MILP</div>
+                </div>
+                <div className="rounded bg-[#0d1017] border border-white/[0.07] px-3 py-2">
+                  <div className="text-violet-400 font-semibold">04 · Local Ollama</div>
+                  <div className="mt-0.5 text-zinc-500">100% Zero Cloud</div>
+                </div>
+              </div>
             </div>
           ) : (
             <div className="rounded-lg bg-[#0c0e12] border border-white/[0.08] p-5 space-y-4 min-h-[700px]">

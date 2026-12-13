@@ -5,8 +5,9 @@
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    background-color: #07080a;
+    background-color: #050609;
     color: #f4f4f5;
+    overflow-x: hidden;
   }
 
   h1, h2, h3, .font-display {
@@ -25,34 +26,64 @@
 }
 
 .bg-architectural-grid {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px);
-  background-size: 24px 24px;
+  background-color: #050609;
+  background-image:
+    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(16, 185, 129, 0.11), transparent 65%),
+    radial-gradient(ellipse 55% 40% at 92% 8%, rgba(56, 189, 248, 0.08), transparent 60%),
+    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+  background-attachment: fixed;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Precision hairline panel defaults across secondary pages */
+/* Carbon Glass Studio Surfaces */
 .studio-panel {
-  background-color: #0c0e12;
+  background: linear-gradient(180deg, rgba(16, 19, 27, 0.94) 0%, rgba(10, 12, 17, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 0.75rem;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.055),
+    0 12px 32px -14px rgba(0, 0, 0, 0.75);
+}
+
+.studio-surface {
+  background-color: rgba(17, 20, 29, 0.9);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 0.5rem;
 }
 
-.studio-surface {
-  background-color: #111318;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 0.375rem;
-}
-
-/* Harmonize secondary pages cleanly into Carbon-Obsidian hairline palette */
+/* Harmonize secondary utility classes across all pages into Carbon Glass Studio palette */
 .bg-\[\#0f172a\] {
-  background-color: #0c0e12;
+  background: linear-gradient(180deg, rgba(15, 18, 26, 0.95) 0%, rgba(10, 12, 17, 0.98) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 28px -14px rgba(0, 0, 0, 0.65);
+}
+.bg-slate-900,
+.bg-slate-900\/90,
+.bg-slate-900\/80 {
+  background-color: #0e1118 !important;
 }
 .border-slate-800\/90,
-.border-slate-800 {
-  border-color: rgba(255, 255, 255, 0.08);
+.border-slate-800,
+.border-slate-700 {
+  border-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+@keyframes pulse-soft {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+}
+
+.animate-pulse-soft {
+  animation: pulse-soft 2.2s ease-in-out infinite;
 }
 
 ::-webkit-scrollbar {
@@ -60,12 +91,12 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #07080a;
+  background: #06070a;
 }
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
-  border-radius: 3px;
+  background: #2a2f3a;
+  border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  background: #404859;
 }
